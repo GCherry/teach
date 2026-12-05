@@ -8,7 +8,7 @@ When all phases of a plan are `Complete` or `Abandoned` and `Final Recap` + `Dep
 
 | Plan | Issue / PR | Branch | Purpose |
 |---|---|---|---|
-| _(none — all current plans completed and archived)_ | — | — | — |
+| [`cloud-security-architecture.md`](cloud-security-architecture.md) | [`#3`](https://github.com/GCherry/teach/issues/3) (active: [`#4`](https://github.com/GCherry/teach/issues/4)) | `feature/cloud-security-architecture-setup` | Zero-Trust Cloud Security Architecture **Course** (Setup + 4 Phases, 4 **Reference Sheets**, 13 **Lessons**). |
 
 ## Completed & Archived Plans
 

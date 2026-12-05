@@ -1,0 +1,202 @@
+# Zero-Trust Cloud Security Architecture Course (`courses/cloud-security-architecture/`)
+
+**Origin:** Dec 5, 2026 03:07:19 PM PST — User request via `/coordinator` targeting [`GCherry/teach#3`](https://github.com/GCherry/teach/issues/3) (starting with unblocked Course Setup [`GCherry/teach#4`](https://github.com/GCherry/teach/issues/4)).
+
+Build a focused, multi-session `/teach` **Course** (`courses/cloud-security-architecture/`) grounded in [ChiefGyk3D/Clouds-Against-Humanity](https://github.com/ChiefGyk3D/Clouds-Against-Humanity) with **4 Phases**, **4 printable Reference Sheets** (`0001`–`0004`), and **13 interactive Lessons** (`0001`–`0013`) calibrated sequentially through **Learning Records** and **Session Handback** loops under a strict `$0` local-first lab constraint.
+
+## For Future Agents
+
+The plan file is the source of truth — a chat summary is not a handoff. Last
+step of every agent, including subagents: mark checkboxes `- [x]`; set phase
+status; write **Phase Summary**; record **Verification Plan** results. When all
+phases are done, fill **Final Recap** and **Deployment Plan**, then archive this
+file per the `real-work` skill (Section 3).
+
+**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [`AGENTS.md`](../AGENTS.md) before building or testing.
+
+**Branch:** Setup runs on `feature/cloud-security-architecture-setup` off `main` (`a4399e2`); each subsequent sub-issue (`#5`–`#21`) uses its own isolated feature branch off `main` along the sequential dependency frontier.
+
+**Domain docs:** [`GLOSSARY.md`](../GLOSSARY.md), [`docs/agents/issue-tracker.md`](../docs/agents/issue-tracker.md), [`docs/agents/triage-labels.md`](../docs/agents/triage-labels.md), [`docs/agents/domain.md`](../docs/agents/domain.md).
+
+**Related skills:** `coordinator`, `real-work`, `teach`, `code-review`, `tdd`.
+
+## Open Questions
+
+| # | Question | Owner | Resolve by | Blocking? |
+|---|---|---|---|---|
+| 1 | Should **Session Handback** scores from completed **Lessons** modify subsequent **Lesson** pacing or insert remediation drills? | Agent (via `learning-records/` + **Session Handback** review) | Before each **Lesson** (`#6`–`#21`) | No |
+
+### Resolved
+
+| # | Question | Resolution |
+|---|---|---|
+| 1 | Which exact paths in `ChiefGyk3D/Clouds-Against-Humanity` (`main`) exist for `RESOURCES.md` citations? | Resolved Dec 5, 2026 03:08:14 PM PST — Verified default branch `main` and exact file paths via `gh api repos/ChiefGyk3D/Clouds-Against-Humanity/git/trees/HEAD?recursive=1` (`.spacelift/policies/{plan,push}.rego`, `stacks/{00-foundation..50-edge}`, `docs/threat-model/*.threat-dragon.json`, `scripts/ci_cost_gate.sh`, `labs/{demo-monitoring,cross-tenant-dlp,email-security}`, and `docs/wiki/*.md`) — see Wave 0 Phase Summary. |
+
+## Decisions (confirmed)
+
+| Topic | Decision |
+|---|---|
+| Course identity | Slug `cloud-security-architecture`, titled **Zero-Trust Cloud Security Architecture**, anchored in [`GCherry/teach#3`](https://github.com/GCherry/teach/issues/3) and `ChiefGyk3D/Clouds-Against-Humanity`. |
+| Learner baseline & ZPD | Intermediate software engineer fluent in Git, CLIs, APIs, JSON/YAML, and Docker; skip developer-tooling primers and target OpenTofu, DigitalOcean VPC/firewalls, Twingate ZTNA, Spacelift + OPA/Rego, Doppler, Threat Dragon (`STRIDE`/`ATT&CK`/`ATLAS`), and SIEM/Prometheus cross-boundary telemetry. |
+| Cost & environment | Strictly `$0` local-first execution for all required labs; optional live-cloud provisioning appears only as a stretch checklist in **Lesson 0013** (`#21`). |
+| Curriculum structure | Setup (`#4`) + 4 sequential Phases: 4 printable **Reference Sheets** (`#5`, `#9`, `#14`, `#18`) gating 13 interactive **Lessons** (`#6`–`#8`, `#10`–`#13`, `#15`–`#17`, `#19`–`#21`) so Reference Drawer links always resolve. |
+| Design system & assets | Reuse **1A Atelier** (`Dark` + `Light`) in `courses/cloud-security-architecture/assets/{style.css,quiz.js}` (matching `bin/build-teach-site.py` asset references), adding reusable prediction-lab callout styles and interactive reveal helpers alongside clipboard `/teach session-handback` and pre-filled GitHub Issue handback controls (`GCherry/teach`). |
+| Vocabulary discipline | Strictly honor [`GLOSSARY.md`](../GLOSSARY.md) (`Course`, `Mission`, `Lesson`, `Reference Sheet`, `Learning Record`, `Session Handback`, `Zone of Proximal Development`) with zero `_Avoid_` terms in prose. |
+
+## Grill
+
+**Recorded:** Dec 5, 2026 03:10:00 PM PST
+
+### Design tree
+
+```text
+Zero-Trust Cloud Security Architecture Course (#3)
+├── Course Setup (#4) → MISSION.md, RESOURCES.md, NOTES.md, 0001-baseline.md, assets/{style.css,quiz.js}
+│   ├── Asset filenames → Must be assets/style.css and assets/quiz.js to match build-teach-site.py (G1)
+│   ├── Prediction labs → Shared .callout.prediction CSS + [data-prediction-lab] JS reveal engine (G2)
+│   └── Primary URLs → Verified against ChiefGyk3D/Clouds-Against-Humanity main tree via gh api (G3)
+├── Phase 1 (#5–#8) → ZTNA, Default-Deny VPC & Tag Firewalls, First-Boot Host Hardening
+├── Phase 2 (#9–#13) → OpenTofu Layered Stacks, Spacelift/OPA, Doppler, Break-It CI & Cost-Gate Lab
+├── Phase 3 (#14–#17) → STRIDE B1–B8, MITRE ATT&CK & ATLAS AB1–AB5, Attack Surface & DMZ Hardening
+├── Phase 4 (#18–#21) → Cross-Boundary Telemetry, Silent-Failure Lab, DLP/Email Auth/Deception Capstone
+└── Sequential ZPD Gate → Each Reference Sheet gates its phase's first Lesson; read Learning Records before each Lesson (G4)
+```
+
+### Auto-taken (Critical / Low-risk)
+
+| # | Class | Rec | Where applied |
+|---|---|---|---|
+| G1 | Critical | Name shared **1A Atelier** assets `assets/style.css` and `assets/quiz.js` (not `atelier.*`) because `bin/build-teach-site.py` hardcodes `assets/style.css` and `assets/quiz.js` in rendered Markdown and Course hub shells. | Setup (`#4`) |
+| G2 | Low-risk | Fix `.badge-score` font variable (`var(--font-mono)`) and add shared `.callout.prediction` CSS + `[data-prediction-lab]` JS persistence/reveal support in `assets/{style.css,quiz.js}` so all 13 **Lessons** reuse one pattern. | Setup (`#4`) |
+| G3 | Critical | Verify every `ChiefGyk3D/Clouds-Against-Humanity` link in `RESOURCES.md` against the live repository tree on `main` via `gh api` (zero unverified URLs). | Setup (`#4`) |
+| G4 | Low-risk | Add a focused unit test in `tests/test_build_teach_site.py` proving a newly scaffolded **Course** (without `lessons/` or `reference/` yet) builds cleanly and leaves raw Markdown sources untouched. | Setup (`#4`) |
+
+### Remaining (Other → Open Questions)
+
+_(Tracked in Open Questions #1: per-Lesson pacing adjustments remain driven by each completed **Session Handback** and **Learning Record** as the learner progresses through Phases 1–4.)_
+
+## Wave 0: Course Setup & Durable Plan (`#4`) <!-- serial -->
+
+**Triggered by:** Engineering (Coordinator run) — Dec 5, 2026 03:07:19 PM PST
+
+### Phase 0: Course Scaffolding & Plan Registration (`#4`)
+
+Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
+**Triggered by:** Engineering (Coordinator run) — Dec 5, 2026 03:07:19 PM PST
+
+**Owned files:** `courses/cloud-security-architecture/{MISSION.md,RESOURCES.md,NOTES.md,learning-records/0001-baseline.md,assets/style.css,assets/quiz.js}`, `plans/cloud-security-architecture.md`, `plans/README.md`, `tests/test_build_teach_site.py`
+
+- [x] Create branch `feature/cloud-security-architecture-setup` off `main` and claim [`GCherry/teach#4`](https://github.com/GCherry/teach/issues/4) (`@GCherry`, `work-started`, kickoff comment).
+- [x] Verify `ChiefGyk3D/Clouds-Against-Humanity` default branch (`main`) and primary-source paths via `gh api`.
+- [x] Author `courses/cloud-security-architecture/MISSION.md`, `RESOURCES.md`, `NOTES.md`, and `learning-records/0001-baseline.md` using canonical [`GLOSSARY.md`](../GLOSSARY.md) vocabulary.
+- [x] Author shared **1A Atelier** `courses/cloud-security-architecture/assets/style.css` (including `.callout.prediction` styles) and `assets/quiz.js` (theme, drawer, prediction-lab reveal, router, quiz, and clipboard + GitHub Issue **Session Handback**).
+- [x] Author `plans/cloud-security-architecture.md` covering Setup + Phases 1–4 (`#3`–`#21`) and register it in `plans/README.md`.
+- [x] Add scaffold-only **Course** build test in `tests/test_build_teach_site.py`.
+- [x] Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v`, verify generated `dist/courses/cloud-security-architecture/` output and zero raw Markdown mutations, and sync `- [x]` checkboxes on `#4`.
+
+#### Verification Plan
+
+- `python3 bin/build-teach-site.py --out dist` → `exit code 0` (`Built Teach portal with 3 course(s) into dist`). Verified `dist/courses/cloud-security-architecture/{index,MISSION,RESOURCES,NOTES}.html`, `dist/courses/cloud-security-architecture/learning-records/0001-baseline.html`, `dist/courses/cloud-security-architecture/assets/{style.css,quiz.js}`, and portal card in `dist/index.html` linking `Start / Resume` and `Course Hub` to `courses/cloud-security-architecture/index.html`.
+- `python3 -m unittest discover -s tests -v` → `exit code 0` (`Ran 2 tests in 0.023s`, `OK`), verifying both multi-course link rewriting and newly scaffolded **Course** compilation without raw Markdown mutation.
+- Glossary audit (`rg -i` for all `GLOSSARY.md` `_Avoid_` terms across `courses/cloud-security-architecture/*.md`, `learning-records/0001-baseline.md`, and `plans/cloud-security-architecture.md`) → `0` matches (`CLEAN`).
+
+#### Phase Summary
+
+Completed Course Setup (`#4`) on `feature/cloud-security-architecture-setup`: scaffolded `courses/cloud-security-architecture/` (`MISSION.md`, `RESOURCES.md` with verified `ChiefGyk3D/Clouds-Against-Humanity` `main` links, `NOTES.md`, `learning-records/0001-baseline.md`, and shared **1A Atelier** `assets/style.css` + `assets/quiz.js` with prediction-lab and **Session Handback** support), authored and registered `plans/cloud-security-architecture.md` in `plans/README.md`, added a scaffold-stage unit test in `tests/test_build_teach_site.py`, and verified static build + unit tests + zero `_Avoid_` glossary terms. Ready for `Reviewer` fresh read-only `code-review`, then Phase 1 (`#5` Reference Sheet 0001).
+
+## Wave 1: Phase 1 — Zero-Trust Network & Host Hardening (`#5`–`#8`) <!-- serial -->
+
+**Triggered by:** Planned (blocked by `#4`) — Dec 5, 2026 03:10:00 PM PST
+
+### Phase 1: Reference Sheet 0001 & Lessons 0001–0003
+
+Status: Not Started <!-- Not Started | In Progress | Complete | Abandoned -->
+**Triggered by:** Planned — Dec 5, 2026 03:10:00 PM PST
+
+- [ ] [`#5`](https://github.com/GCherry/teach/issues/5) Author printable **Reference Sheet 0001** (`reference/0001-ztna-firewall-hardening-matrix.html`) covering ZTNA vs. VPN/bastion, default-deny firewall rules, and first-boot host hardening.
+- [ ] [`#6`](https://github.com/GCherry/teach/issues/6) Author **Lesson 0001** (Why ZTNA Replaces the Bastion & VPN) after reading `learning-records/0001-baseline.md`.
+- [ ] [`#7`](https://github.com/GCherry/teach/issues/7) Author **Lesson 0002** (Default-Deny Cloud Networking & Tag Firewalls) calibrated against prior **Learning Records** and **Session Handback**.
+- [ ] [`#8`](https://github.com/GCherry/teach/issues/8) Author **Lesson 0003** (First-Boot Host Hardening & Blast Radius) calibrated against prior **Learning Records** and **Session Handback**.
+
+#### Verification Plan
+
+- Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each sub-issue; verify zero broken local links and equal-length quiz options with varied answer positions.
+
+#### Phase Summary
+
+_(write when phase completes)_
+
+## Wave 2: Phase 2 — Security-as-Code, Secrets & CI Gates (`#9`–`#13`) <!-- serial -->
+
+**Triggered by:** Planned (blocked by `#8`) — Dec 5, 2026 03:10:00 PM PST
+
+### Phase 2: Reference Sheet 0002 & Lessons 0004–0007
+
+Status: Not Started <!-- Not Started | In Progress | Complete | Abandoned -->
+**Triggered by:** Planned — Dec 5, 2026 03:10:00 PM PST
+
+- [ ] [`#9`](https://github.com/GCherry/teach/issues/9) Author printable **Reference Sheet 0002** (IaC, Policy & Secrets Pipeline Reference).
+- [ ] [`#10`](https://github.com/GCherry/teach/issues/10) Author **Lesson 0004** (OpenTofu Layered Stacks, State & Drift).
+- [ ] [`#11`](https://github.com/GCherry/teach/issues/11) Author **Lesson 0005** (Spacelift, OPA Policies & No-Local-Apply).
+- [ ] [`#12`](https://github.com/GCherry/teach/issues/12) Author **Lesson 0006** (Doppler Secrets & Zero-Credential Repos).
+- [ ] [`#13`](https://github.com/GCherry/teach/issues/13) Author **Lesson 0007** (Break-It-on-Purpose CI & Cost-Gate Lab).
+
+#### Verification Plan
+
+- Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each sub-issue; verify all local `$0` lab commands match verified `Clouds-Against-Humanity` scripts and OPA policies.
+
+#### Phase Summary
+
+_(write when phase completes)_
+
+## Wave 3: Phase 3 — Threat Modeling & Attack Surface (`#14`–`#17`) <!-- serial -->
+
+**Triggered by:** Planned (blocked by `#13`) — Dec 5, 2026 03:10:00 PM PST
+
+### Phase 3: Reference Sheet 0003 & Lessons 0008–0010
+
+Status: Not Started <!-- Not Started | In Progress | Complete | Abandoned -->
+**Triggered by:** Planned — Dec 5, 2026 03:10:00 PM PST
+
+- [ ] [`#14`](https://github.com/GCherry/teach/issues/14) Author printable **Reference Sheet 0003** (STRIDE, ATT&CK & ATLAS Boundary Checklist).
+- [ ] [`#15`](https://github.com/GCherry/teach/issues/15) Author **Lesson 0008** (Trust Boundaries & STRIDE on Real Infra).
+- [ ] [`#16`](https://github.com/GCherry/teach/issues/16) Author **Lesson 0009** (Attacker Lens: MITRE ATT&CK & MITRE ATLAS).
+- [ ] [`#17`](https://github.com/GCherry/teach/issues/17) Author **Lesson 0010** (Attack Surface Mapping & DMZ Hardening).
+
+#### Verification Plan
+
+- Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each sub-issue; verify `B1–B8` and `AB1–AB5` citations match `docs/threat-model/*.threat-dragon.json`.
+
+#### Phase Summary
+
+_(write when phase completes)_
+
+## Wave 4: Phase 4 — Cross-Boundary Telemetry & Defensive Labs (`#18`–`#21`) <!-- serial -->
+
+**Triggered by:** Planned (blocked by `#17`) — Dec 5, 2026 03:10:00 PM PST
+
+### Phase 4: Reference Sheet 0004 & Lessons 0011–0013
+
+Status: Not Started <!-- Not Started | In Progress | Complete | Abandoned -->
+**Triggered by:** Planned — Dec 5, 2026 03:10:00 PM PST
+
+- [ ] [`#18`](https://github.com/GCherry/teach/issues/18) Author printable **Reference Sheet 0004** (Detection, Telemetry & Defensive Ops Runbook).
+- [ ] [`#19`](https://github.com/GCherry/teach/issues/19) Author **Lesson 0011** (Telemetry Across the Trust Boundary).
+- [ ] [`#20`](https://github.com/GCherry/teach/issues/20) Author **Lesson 0012** (Multi-Site Monitoring & Silent-Failure Lab).
+- [ ] [`#21`](https://github.com/GCherry/teach/issues/21) Author **Lesson 0013** (Cross-Tenant DLP, Email Auth & Deception Capstone, including optional live-cloud replication checklist).
+
+#### Verification Plan
+
+- Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each sub-issue; confirm full **Course** compiles cleanly (4 **Reference Sheets** + 13 **Lessons**) and archive this plan to `plans/archive/cloud-security-architecture.md` once `#21` and `#3` close.
+
+#### Phase Summary
+
+_(write when phase completes)_
+
+## Final Recap
+
+_(write when all phases complete)_
+
+## Deployment Plan
+
+_(write when all phases complete)_

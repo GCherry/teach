@@ -77,6 +77,45 @@ class BuildTeachSiteTests(unittest.TestCase):
             mission_after = (root / "courses" / "ai-software-factory" / "MISSION.md").read_text(encoding="utf-8")
             self.assertEqual(mission_before, mission_after)
 
+    def test_scaffolded_course_without_lessons_or_references_builds_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            out = Path(tmp) / "dist"
+            course = root / "courses" / "cloud-security-architecture"
+            (course / "assets").mkdir(parents=True)
+            (course / "learning-records").mkdir()
+
+            (course / "assets" / "style.css").write_text("body { color: #fff; }", encoding="utf-8")
+            (course / "assets" / "quiz.js").write_text("console.log('ok');", encoding="utf-8")
+            mission_src = "# Mission: Zero-Trust Cloud Security Architecture\n\n## Why\n$0 local-first labs.\n"
+            (course / "MISSION.md").write_text(mission_src, encoding="utf-8")
+            (course / "RESOURCES.md").write_text("# Resources\n\n- [CAH](https://example.com)\n", encoding="utf-8")
+            (course / "NOTES.md").write_text("# Learner Preferences\n\n- Local-first.\n", encoding="utf-8")
+            (course / "learning-records" / "0001-baseline.md").write_text(
+                "# Baseline Established\n\nReady for Phase 1.\n", encoding="utf-8"
+            )
+
+            summaries = BUILD_MOD.build_site(root, out)
+
+            self.assertEqual(len(summaries), 1)
+            self.assertEqual(summaries[0]["lessons"], [])
+            self.assertEqual(summaries[0]["references"], [])
+            self.assertEqual(len(summaries[0]["records"]), 1)
+
+            course_out = out / "courses" / "cloud-security-architecture"
+            for rendered in (
+                course_out / "index.html",
+                course_out / "MISSION.html",
+                course_out / "RESOURCES.html",
+                course_out / "NOTES.html",
+                course_out / "learning-records" / "0001-baseline.html",
+            ):
+                self.assertTrue(rendered.is_file(), f"Missing rendered output: {rendered}")
+
+            portal_html = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn('href="courses/cloud-security-architecture/index.html"', portal_html)
+            self.assertEqual((course / "MISSION.md").read_text(encoding="utf-8"), mission_src)
+
 
 if __name__ == "__main__":
     unittest.main()
