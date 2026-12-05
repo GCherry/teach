@@ -28,7 +28,7 @@
         <a class="nav-link active" href="./0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
         <a class="nav-link" href="../MISSION.md">Mission</a>
         <a class="nav-link" href="../RESOURCES.md">Resources</a>
-        <button class="btn" type="button" data-drawer-open>Sources &amp; Index</button>
+        <button class="btn" type="button" data-drawer-toggle>Sources &amp; Index</button>
         <button class="btn" type="button" data-theme-toggle>Light Mode</button>
         <button class="btn btn-primary no-print" type="button" onclick="window.print()">Print / Save PDF</button>
       </div>
@@ -187,7 +187,7 @@
           <li>Set loose reverse-path filtering (<code>rp_filter = 2</code>) for dual public + VPC interfaces; leave <code>ip_forward</code> intact for connector routing.</li>
           <li>Configure <code>DPkg::Lock::Timeout "300"</code> so first-boot package installs wait cleanly instead of racing Ubuntu apt timers.</li>
           <li>Enable daily <code>unattended-upgrades</code> (security origins only) with staggered reboots and <code>chrony</code> for accurate TLS/SIEM timestamps.</li>
-          <li>Write <code>/etc/twingate/connector.conf</code> as <code>root:root</code> mode <code>0600</code> (never echo tokens to install logs).</li>
+          <li>Write <code>/etc/twingate/connector.conf</code> as <code>root:root</code> mode <code>0600</code> (never echo tokens to install output).</li>
         </ul>
       </div>
     </div>
@@ -238,7 +238,7 @@ twingate-connectorctl health</code></pre>
     </footer>
   </main>
 
-  <aside class="drawer" aria-label="Reference Drawer">
+  <aside class="drawer" id="refDrawer" aria-label="Reference Drawer">
     <div class="drawer-header">
       <strong>Reference Sheet 0001 · Index &amp; Sources</strong>
       <button class="btn" type="button" data-drawer-close>Close</button>

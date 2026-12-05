@@ -87,15 +87,15 @@
   function initDrawer() {
     var drawer = document.getElementById("refDrawer");
     var openBtn = document.querySelector("[data-drawer-toggle]");
-    var closeBtn = document.querySelector("[data-drawer-close]");
+    var closeBtns = document.querySelectorAll("[data-drawer-close]");
     if (!drawer) return;
 
     if (openBtn) {
       openBtn.addEventListener("click", function () { drawer.classList.toggle("open"); });
     }
-    if (closeBtn) {
-      closeBtn.addEventListener("click", function () { drawer.classList.remove("open"); });
-    }
+    closeBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () { drawer.classList.remove("open"); });
+    });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape") drawer.classList.remove("open");
     });

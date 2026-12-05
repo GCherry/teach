@@ -112,7 +112,7 @@ Completed Course Setup (`#4`) on `feature/cloud-security-architecture-setup`: sc
 
 Status: In Progress <!-- Not Started | In Progress | Complete | Abandoned -->
 **Triggered by:** Engineering (Coordinator run) — Dec 5, 2026 03:25:33 PM PST
-**Owned files (`#5`):** `courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`, `courses/cloud-security-architecture/assets/style.css`, `courses/cloud-security-architecture/RESOURCES.md`, `plans/cloud-security-architecture.md`
+**Owned files (`#5`):** `courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`, `courses/cloud-security-architecture/assets/style.css`, `courses/cloud-security-architecture/assets/quiz.js`, `courses/cloud-security-architecture/RESOURCES.md`, `plans/cloud-security-architecture.md`
 
 - [x] [`#5`](https://github.com/GCherry/teach/issues/5) Author printable **Reference Sheet 0001** (`reference/0001-ztna-firewall-hardening-matrix.html`) covering ZTNA vs. VPN/bastion, default-deny firewall rules, and first-boot host hardening.
 - [ ] [`#6`](https://github.com/GCherry/teach/issues/6) Author **Lesson 0001** (Why ZTNA Replaces the Bastion & VPN) after reading `learning-records/0001-baseline.md`.
@@ -122,14 +122,14 @@ Status: In Progress <!-- Not Started | In Progress | Complete | Abandoned -->
 #### Verification Plan
 
 - **Ref 0001 (`#5`) — Complete:**
-  - `python3 bin/build-teach-site.py --out dist` → `exit code 0` (`Built Teach portal with 3 course(s) into dist`). Verified `dist/courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`, `dist/courses/cloud-security-architecture/index.html` (clean Reference Sheet link & title, zero `&amp;amp;` double-escaping), `dist/index.html` (`0 Lesson(s) · 1 Reference(s)`), and `24` total links (`12` local, `0` broken). Removed `dist/` afterward.
+  - `python3 bin/build-teach-site.py --out dist` → `exit code 0` (`Built Teach portal with 3 course(s) into dist`). Verified `dist/courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`, `dist/courses/cloud-security-architecture/index.html` (clean Reference Sheet link & title, zero `&amp;amp;` double-escaping), `dist/index.html` (`0 Lesson(s) · 1 Reference(s)`), DOM/JS Reference Drawer selector alignment (`id="refDrawer"`, `data-drawer-toggle`, `querySelectorAll("[data-drawer-close]")`), and `24` total links (`12` local, `0` broken). Removed `dist/` afterward.
   - `python3 -m unittest discover -s tests -v` → `exit code 0` (`Ran 2 tests in 0.020s`, `OK`).
   - Glossary `_Avoid_` audit (`rg -n -i` across `0001-ztna-firewall-hardening-matrix.html` and `RESOURCES.md`) → `0` prose matches (only CSS class names `page-wide` and `page-footer`).
 - **Remaining Phase 1 (`#6`–`#8`):** Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each sub-issue; verify zero broken local links and equal-length quiz options with varied answer positions.
 
 #### Phase Summary
 
-- **Ref 0001 (`#5`) Complete** on `feature/cloud-security-architecture-ref-0001`: authored printable **Reference Sheet 0001** (`courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`) in **1A Atelier** style (`Dark` + `Light` modes, Reference Drawer, print-ready tables & checklists), hardened `@media print` and `.checklist` styles in `assets/style.css` for high-contrast ink and zero clipped columns, and updated `RESOURCES.md` with verified primary-source links from `ChiefGyk3D/Clouds-Against-Humanity` (`Why-ZTNA-Not-a-VPN.md`, `Twingate.md`, `DigitalOcean-Network-and-Firewalls.md`, `Provider-AWS-The-Same-Four-Pieces.md`, `Droplet-Hardening.md`, `Architecture-Overview.md`, and `modules/twingate-bootstrap/cloud-init.yaml.tftpl`). Next: `Reviewer` fresh read-only `code-review`, then merge `#5` to unblock `#6` (**Lesson 0001**).
+- **Ref 0001 (`#5`) Complete** on `feature/cloud-security-architecture-ref-0001`: authored printable **Reference Sheet 0001** (`courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`) in **1A Atelier** style (`Dark` + `Light` modes, Reference Drawer, print-ready tables & checklists), aligned Reference Drawer JS/HTML selectors in `assets/quiz.js` (`querySelectorAll("[data-drawer-close]")`) and `0001-ztna-firewall-hardening-matrix.html` (`id="refDrawer"`, `data-drawer-toggle`), hardened `@media print` and `.checklist` styles in `assets/style.css` for high-contrast ink and zero clipped columns, and updated `RESOURCES.md` with verified primary-source links from `ChiefGyk3D/Clouds-Against-Humanity` (`Why-ZTNA-Not-a-VPN.md`, `Twingate.md`, `DigitalOcean-Network-and-Firewalls.md`, `Provider-AWS-The-Same-Four-Pieces.md`, `Droplet-Hardening.md`, `Architecture-Overview.md`, and `modules/twingate-bootstrap/cloud-init.yaml.tftpl`). Next: `Reviewer` Round 2 read-only `code-review`, then merge `#5` to unblock `#6` (**Lesson 0001**).
 
 ## Wave 2: Phase 2 — Security-as-Code, Secrets & CI Gates (`#9`–`#13`) <!-- serial -->
 
