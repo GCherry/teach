@@ -8,11 +8,11 @@
 ## Phase 1 — Zero-Trust Network & Host Hardening
 
 - [Why ZTNA, Not a VPN](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Why-ZTNA-Not-a-VPN.md) — [Twingate Architecture](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Twingate.md)
-  Contrasts outbound-only identity-aware ZTNA Connectors against perimeter VPNs and public SSH bastions. Use for: **Reference Sheet 0001** and **Lesson 0001**.
-- [DigitalOcean Network and Firewalls](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DigitalOcean-Network-and-Firewalls.md) — [`stacks/00-foundation`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/00-foundation), [`stacks/10-access`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/10-access)
-  Default-deny VPC segmentation and tag-attached cloud firewall rules verified with mocked OpenTofu tests. Use for: **Lesson 0002**.
-- [Droplet Hardening](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Droplet-Hardening.md) — [Plan for Failure, Blast Radius, and Assuming Breach](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Plan-for-Failure-Blast-Radius-and-Assuming-Breach.md)
-  First-boot `cloud-init` hardening, automatic security patching, and blast-radius containment when a single host is compromised. Use for: **Lesson 0003**.
+  Contrasts outbound-only identity-aware ZTNA Connectors against perimeter VPNs and public SSH bastions, including NIST SP 800-207 mapping and control-plane trade-offs. Use for: **Reference Sheet 0001** and **Lesson 0001**.
+- [DigitalOcean Network and Firewalls](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DigitalOcean-Network-and-Firewalls.md) — [AWS: The Same Four Pieces](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Provider-AWS-The-Same-Four-Pieces.md), [`stacks/00-foundation`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/00-foundation), [`stacks/10-access`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/10-access)
+  Default-deny VPC segmentation, DigitalOcean tag-attached firewalls vs. AWS Security Group references, east-west stateful egress rules, and metadata endpoint limits. Use for: **Reference Sheet 0001** and **Lesson 0002**.
+- [Droplet Hardening](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Droplet-Hardening.md) — [`modules/twingate-bootstrap/cloud-init.yaml.tftpl`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/modules/twingate-bootstrap/cloud-init.yaml.tftpl), [Plan for Failure, Blast Radius, and Assuming Breach](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Plan-for-Failure-Blast-Radius-and-Assuming-Breach.md)
+  First-boot `cloud-init` hardening, pinned GPG package key verification (`cah-apt-key-check`), opt-in `nftables` host/metadata locks, automatic security patching, and blast-radius containment. Use for: **Reference Sheet 0001** and **Lesson 0003**.
 
 ## Phase 2 — Security-as-Code, Secrets & CI Gates
 
