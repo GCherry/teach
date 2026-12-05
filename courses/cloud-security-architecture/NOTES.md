@@ -1,0 +1,7 @@
+# Learner Preferences & Course Calibration
+
+- **Learner baseline:** Intermediate software engineer fluent in Git, shell CLIs, HTTP/REST APIs, JSON/YAML, and Docker/Docker Compose. Skip introductory primers on developer tooling and focus immediately on security architecture, trust boundaries, and policy-gated infrastructure.
+- **Active growth zone (**Zone of Proximal Development**):** OpenTofu layered stacks and state/drift mechanics, DigitalOcean VPC/tag firewalls, Twingate ZTNA Connector architecture, Spacelift + OPA/Rego policy gates, Doppler secret injection, OWASP Threat Dragon (`STRIDE`, `MITRE ATT&CK`, `MITRE ATLAS`), and SIEM/Prometheus cross-boundary telemetry.
+- **Cost & environment preference:** Strictly `$0` local-first execution for all required labs (mocked `tofu test` runs, local OPA evaluation, CI cost-gate scripts, local Threat Dragon JSON inspection, and local Docker Compose stacks). Treat live cloud provisioning as an optional capstone stretch checklist only.
+- **Curriculum cadence:** 4 Phases, 4 printable **Reference Sheets** (`0001`–`0004`, each gating its phase's first **Lesson** so Reference Drawer links always resolve), and 13 short, interactive **Lessons** (`0001`–`0013`) calibrated sequentially through **Learning Records** and **Session Handback** outputs.
+- **Pedagogical format:** Include concrete prediction-lab callouts (predict before revealing or running), scenario routers, equal-length quiz choices with varied correct-answer positions, and primary-source citations to `ChiefGyk3D/Clouds-Against-Humanity`.
