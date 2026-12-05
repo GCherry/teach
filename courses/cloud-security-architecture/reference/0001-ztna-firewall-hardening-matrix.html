@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Reference Sheet 0001: ZTNA, Cloud Firewall &amp; Host Hardening Matrix</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body class="no-handback" data-lesson-id="cloud-security-architecture/reference-0001">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link active" href="./0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-open>Sources &amp; Index</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+        <button class="btn btn-primary no-print" type="button" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wide prose-wide">
+    <p class="kicker">Reference Sheet 0001 · Phase 1 Printable Architecture Matrix &amp; Hardening Checklist</p>
+    <h1>ZTNA, Cloud Firewall, and Host Hardening Matrix</h1>
+    <p class="lead">
+      High-signal comparison and first-boot verification reference grounded in
+      <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a>.
+      Use across Phase 1 <strong>Lessons</strong> (0001–0003) and keep on hand when reviewing access boundaries, VPC firewalls, and <code>cloud-init</code> templates.
+    </p>
+
+    <h2 id="sec-access">1. Access Architecture Matrix: ZTNA vs. Remote-Access VPN vs. SSH Bastion</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>ZTNA Outbound Connectors (Twingate)</th>
+            <th>Remote-Access VPN (SSL Appliance / WireGuard)</th>
+            <th>SSH Bastion (Jump Host)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Network Exposure</strong></td>
+            <td><strong>Zero public inbound ports.</strong> Connectors dial outbound TLS to controller/relays; external <code>nmap -Pn</code> sees every port filtered.</td>
+            <td><strong>Public listener required</strong> (TCP 443 for SSL VPNs running pre-auth code; UDP 51820 for WireGuard). Edge appliances face constant scanning.</td>
+            <td><strong>Public TCP 22 listener</strong> exposed to internet-wide scanning, brute-force attempts, and pre-auth SSH vulnerabilities.</td>
+          </tr>
+          <tr>
+            <td><strong>Auth &amp; Policy Boundary</strong></td>
+            <td>IdP SSO + MFA → signed per-session, per-resource ACL scoped to <strong>one private IP + one port</strong> (TCP 22; UDP/ICMP off) → independent SSH key gate (<code>cah-admin</code>).</td>
+            <td><strong>Network-level tunnel.</strong> Once authenticated, peer routes to an entire CIDR or <code>AllowedIPs</code> subnet; per-resource IdP checks are not native.</td>
+            <td><strong>Host-level auth.</strong> SSH key or certificate grants shell or <code>ProxyJump</code> reach into every internal host reachable from the bastion.</td>
+          </tr>
+          <tr>
+            <td><strong>Failure Blast Radius</strong></td>
+            <td><strong>Bounded to user's assigned resources.</strong> VPC firewalls also filter east-west traffic so droplets cannot pivot unless a tag rule permits it.</td>
+            <td><strong>Flat subnet reach.</strong> One legacy password-only profile (Colonial Pipeline, 2021) or gateway CVE (Ivanti, GlobalProtect, Citrix Bleed, FortiOS) opens lateral movement.</td>
+            <td><strong>Single choke point.</strong> Compromise of the jump host or forwarded SSH agent exposes every internal target behind the bastion's IP.</td>
+          </tr>
+          <tr>
+            <td><strong>Availability &amp; Vendor Trust</strong></td>
+            <td><strong>Trusts SaaS control plane</strong> for ACLs and uptime. Two staggered connectors survive 1 host loss, not a vendor outage (lab recovery: rebuild via Spacelift).</td>
+            <td><strong>Self-hosted uptime control,</strong> but you own patching, backups, and emergency CVE response (e.g., CISA ED 24-01).</td>
+            <td><strong>Self-hosted uptime control,</strong> but you own OS patching, key revocation, and bastion host hardening.</td>
+          </tr>
+          <tr>
+            <td><strong>Audit &amp; Fit</strong></td>
+            <td>Per-user, per-resource access records. Best fit for human/service admin access to private infrastructure.</td>
+            <td>Tunnel IP packet records. Best fit for site-to-site network links (WireGuard/IPsec) or geo-blocks.</td>
+            <td>Jump-host auth records. Best fit only as a tightly scoped break-glass fallback when ZTNA is offline.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn">
+      <div class="callout-title">Honest Trade-Offs · Where ZTNA Is Not Magic</div>
+      <ul>
+        <li><strong>WireGuard nuance:</strong> WireGuard ignores unauthenticated packets and has a minimal codebase compared to SSL VPN appliances, yet it remains a listening UDP port with subnet-routing authorization rather than per-resource IdP policy.</li>
+        <li><strong>Compromised endpoint:</strong> Malware on an authorized laptop still reaches whatever resources that user's group can reach. Endpoint patching, MFA, and device posture remain mandatory.</li>
+        <li><strong>Control-plane alternatives:</strong> Self-hosted ZTNA (OpenZiti, NetBird, Headscale) removes SaaS vendor trust at the cost of running, patching, and defending your own control plane.</li>
+      </ul>
+    </div>
+
+    <h2 id="sec-firewalls">2. Cloud VPC &amp; Default-Deny Firewall Matrix (DigitalOcean vs. AWS)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Control Area</th>
+            <th>Tag-Based / SG-Reference Pattern (Recommended)</th>
+            <th>Static IP-Based Pattern (Avoid)</th>
+            <th>DigitalOcean vs. AWS Semantics</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Attachment &amp; Boot Window</strong></td>
+            <td>Attach at creation: DO tags (<code>cah-baseline-tor1</code>, <code>cah-connector-tor1</code>) + <code>depends_on</code>; AWS Security Group bound to ENI at launch. <strong>Zero unprotected boot window.</strong></td>
+            <td>Attach or update rules after boot once private/public IPs are allocated, leaving an exposed race window during first-boot setup.</td>
+            <td>DO attaches firewalls dynamically by <strong>tag</strong>; AWS attaches Security Groups to each instance's <strong>network interface (ENI)</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Default Posture &amp; Layering</strong></td>
+            <td><strong>Default-deny inbound</strong> + narrow explicit egress. CAH layers allow-only DO firewalls (baseline: 0 inbound + 5 egress ports; connector: adds relay/P2P + inter-connector TCP 22).</td>
+            <td>Broad allow rules (<code>0.0.0.0/0</code>) or reusing the AWS VPC <em>default</em> Security Group (which permits all self-referencing traffic).</td>
+            <td>DO combines attached firewalls additively (deny rules override allow since Aug 2026; CAH uses allow-only). AWS custom SGs start 0 inbound / allow-all outbound (strip outbound to lock egress).</td>
+          </tr>
+          <tr>
+            <td><strong>East-West VPC &amp; Stateful Egress</strong></td>
+            <td>Reference peer identity: DO <code>source_tags</code> / <code>destination_tags</code>; AWS source/dest Security Group IDs (resolved via private IPs inside VPC).</td>
+            <td>Hardcode private IPs (e.g., <code>10.78.0.x/32</code>) or wide VPC CIDRs that over-permit lateral traffic across unrelated workloads.</td>
+            <td>Both are <strong>stateful for replies</strong> and filter VPC-internal traffic. On DO, <code>connector-a → connector-b</code> TCP 22 requires <strong>both</strong> an inbound rule on <code>b</code> and an outbound rule on <code>a</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Rebuild &amp; Drift Resilience</strong></td>
+            <td>Survives droplet/instance replacement (such as token rotation or <code>user_data</code> edits) even when private IPs change; prevents CIDR typo widening.</td>
+            <td>Stale IPs break connectivity after rebuilds or silently grant access to a newly provisioned host that inherits the old IP.</td>
+            <td>DO droplets always have a public IP (cannot be removed) + automatic internet path; AWS VPC needs 5 objects (VPC, Subnet, IGW, Route Table, Association).</td>
+          </tr>
+          <tr>
+            <td><strong>Unfiltered Endpoints &amp; IPv6</strong></td>
+            <td>Enforce <code>ipv6 = false</code> (verified offline by <code>tests/test_ipv6_closed.py</code>), keep <code>::/0</code> in egress rules, and lock <code>169.254.169.254</code> at the host layer.</td>
+            <td>Assuming cloud firewalls block instance metadata (<code>169.254.169.254</code>) or forgetting IPv6 ingress rules when enabling dual-stack.</td>
+            <td>Neither DO Firewalls nor AWS SGs filter the metadata service (AWS SGs also skip Amazon DNS, DHCP, and time). Host <code>nftables</code> or IMDSv2 + host controls are required.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <span class="card-tag">Connector Egress Allowlist</span>
+        <h3>Zero Inbound · Narrow Outbound Only</h3>
+        <ul>
+          <li><strong>Baseline (Stage 0):</strong> TCP <code>443</code> (controller, relays, HTTPS), TCP <code>80</code> (Ubuntu mirrors), TCP/UDP <code>53</code> (DNS), UDP <code>123</code> (NTP via <code>chrony</code>).</li>
+          <li><strong>Connector (Stage 1):</strong> Adds TCP <code>30000–31000</code> (Twingate relays), UDP any outbound (P2P hole-punching, connector tag only—never workloads), and TCP <code>22</code> to/from <code>cah-connector-&lt;region&gt;</code>.</li>
+          <li><strong>Inbound from Internet:</strong> None (0 rules).</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="card-tag amber">Two-Connector HA Cadence</span>
+        <h3>Staggered Maintenance Windows</h3>
+        <ul>
+          <li><strong>Why two connectors:</strong> SSH to every host rides Twingate; a single dead connector locks out admin access.</li>
+          <li><strong>Reboot windows (if required):</strong> <code>04:00</code> (connector a) and <code>05:00</code> (connector b) local timezone (default <code>America/New_York</code>).</li>
+          <li><strong>Weekly connector update:</strong> Sundays via <code>cron.d</code> at <code>04:30</code> (a) and <code>05:30</code> (b)—never <code>cron.weekly</code>, which restarts both simultaneously.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="sec-hardening">3. First-Boot <code>cloud-init</code> Host Hardening &amp; Package Key Verification</h2>
+    <div class="grid-2">
+      <div class="card">
+        <span class="card-tag">Identity &amp; SSH Drop-In</span>
+        <h3><code>/etc/ssh/sshd_config.d/99-cah-hardening.conf</code></h3>
+        <ul class="checklist">
+          <li>Create single least-privilege user <code>cah-admin</code> (<code>lock_passwd: true</code>, <code>ssh_pwauth: false</code>, <code>disable_root: true</code>); omit stock <code>ubuntu</code> user.</li>
+          <li>Strip user/host comments from SSH public keys before storing in Doppler (<code>&lt;type&gt; &lt;key&gt;</code> only).</li>
+          <li>Enforce <code>PermitRootLogin no</code>, <code>PasswordAuthentication no</code>, <code>KbdInteractiveAuthentication no</code>, <code>PubkeyAuthentication yes</code>, <code>X11Forwarding no</code>.</li>
+          <li>Restrict access with <code>AllowUsers cah-admin</code>, <code>MaxAuthTries 3</code>, <code>LoginGraceTime 20</code>; keep port <code>22</code> (avoid port-obscurity theater).</li>
+          <li>Validate with <code>sshd -t</code> before restarting <code>ssh</code> so syntax errors cannot cause lockout.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="card-tag">Kernel, Patching &amp; Time</span>
+        <h3><code>/etc/sysctl.d/99-cah-hardening.conf</code> &amp; Updates</h3>
+        <ul class="checklist">
+          <li>Disable ICMP redirects (accept &amp; send) and source routing; enable TCP SYN cookies and martian packet logging.</li>
+          <li>Set loose reverse-path filtering (<code>rp_filter = 2</code>) for dual public + VPC interfaces; leave <code>ip_forward</code> intact for connector routing.</li>
+          <li>Configure <code>DPkg::Lock::Timeout "300"</code> so first-boot package installs wait cleanly instead of racing Ubuntu apt timers.</li>
+          <li>Enable daily <code>unattended-upgrades</code> (security origins only) with staggered reboots and <code>chrony</code> for accurate TLS/SIEM timestamps.</li>
+          <li>Write <code>/etc/twingate/connector.conf</code> as <code>root:root</code> mode <code>0600</code> (never echo tokens to install logs).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <span class="card-tag amber">Supply-Chain Integrity</span>
+        <h3>Signed APT Keyring vs. Blind <code>curl | bash</code></h3>
+        <ul class="checklist">
+          <li><strong>Never pipe <code>setup.sh</code> into bash</strong> (silent failure mode left dead connectors with missing config in early builds) and never use deprecated <code>apt-key</code>.</li>
+          <li>Download the Twingate APT repository key and verify it via <code>/usr/local/sbin/cah-apt-key-check</code> before trusting it.</li>
+          <li>Assert <strong>exactly one</strong> primary <code>pub</code> key, zero secret keys, and an exact primary fingerprint match (rejecting multi-key bundles containing an attacker key).</li>
+          <li>Install <code>twingate-connector</code> from <code>https://packages.twingate.com/apt/</code> with retry (10 tries, 30 s wait) and fail loudly unless <code>systemd</code> reports active.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="card-tag amber">Opt-In Host <code>nftables</code> &amp; External Checks</span>
+        <h3>Defense-in-Depth Beyond the Cloud Firewall</h3>
+        <ul class="checklist">
+          <li><strong><code>metadata_lock</code> (<code>inet cah_metadata</code>):</strong> Rejects outbound <code>169.254.169.254</code> except <code>root</code> and <code>do-agent</code> (when present, keeping template AWS-portable).</li>
+          <li><strong><code>host_firewall</code> (<code>inet cah_host</code>):</strong> Default-drop input except loopback, established replies, ICMP/NDP, DHCPv4, and private-range TCP 22; self-checks <code>sshd</code> or rolls back table.</li>
+          <li>Bind both units with <code>After=</code>, <code>PartOf=</code>, and <code>ReloadPropagatedFrom=nftables.service</code> so package upgrades do not flush tables.</li>
+          <li>Roll out <code>user_data</code> changes one connector at a time (<code>["a"]</code> → verify SSH → <code>["a", "b"]</code>), because <code>user_data</code> edits force rebuilds.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="sec-verify">4. Verification Commands (Outside &amp; Inside the Boundary)</h2>
+    <pre><code># 1. External zero-port spot check (expect every port "filtered", never "open" or TCP RST)
+nmap -Pn -p 22,80,443 &lt;droplet-public-ip&gt;
+
+# 2. Full external TCP 1-65535 check against DigitalOcean API inventory (Clouds-Against-Humanity)
+python3 scripts/zero_ports_check.py --expect-connectors 2
+
+# 3. East-west inter-connector SSH reachability (run over Twingate SSH from connector-a to connector-b)
+timeout 5 bash -c '&lt;/dev/tcp/&lt;connector-b-private-ip&gt;/22' &amp;&amp; echo open || echo blocked
+
+# 4. On-host connector service check (proves local daemon health, not upstream control-plane reachability)
+twingate-connectorctl health</code></pre>
+
+    <footer class="page-footer">
+      <strong>Teach · Zero-Trust Cloud Security Architecture</strong> ·
+      <a href="../index.html">Course Home</a> ·
+      <a href="../MISSION.md">Mission</a> ·
+      <a href="../RESOURCES.md">Resources</a> ·
+      <a href="../learning-records/0001-baseline.md">Baseline Learning Record</a> ·
+      Next in Phase 1: <em>Lesson 0001 — Why ZTNA Replaces the Bastion &amp; VPN</em>
+    </footer>
+  </main>
+
+  <aside class="drawer" aria-label="Reference Drawer">
+    <div class="drawer-header">
+      <strong>Reference Sheet 0001 · Index &amp; Sources</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p class="rail-heading">Quick Jump</p>
+    <ul>
+      <li><a href="#sec-access" data-drawer-close>1. ZTNA vs. VPN vs. SSH Bastion</a></li>
+      <li><a href="#sec-firewalls" data-drawer-close>2. Cloud VPC &amp; Firewall Matrix (DO vs. AWS)</a></li>
+      <li><a href="#sec-hardening" data-drawer-close>3. First-Boot <code>cloud-init</code> &amp; Key Verification</a></li>
+      <li><a href="#sec-verify" data-drawer-close>4. Verification Commands</a></li>
+    </ul>
+    <p class="rail-heading">NIST SP 800-207 Mapping</p>
+    <ul>
+      <li><strong>Resources, not networks:</strong> 1 <code>twingate_resource</code> per host + port (never whole VPC).</li>
+      <li><strong>Location-independent security:</strong> Pinned TLS + VPC-internal firewall filtering.</li>
+      <li><strong>Per-session dynamic policy:</strong> IdP MFA → signed ACL → SSH key auth.</li>
+    </ul>
+    <p class="rail-heading">Verified Primary Sources</p>
+    <ul>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Why-ZTNA-Not-a-VPN.md" target="_blank" rel="noopener">Why ZTNA, Not a VPN</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Twingate.md" target="_blank" rel="noopener">Twingate Architecture</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DigitalOcean-Network-and-Firewalls.md" target="_blank" rel="noopener">DigitalOcean Network &amp; Firewalls</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Provider-AWS-The-Same-Four-Pieces.md" target="_blank" rel="noopener">AWS: The Same Four Pieces</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Droplet-Hardening.md" target="_blank" rel="noopener">Droplet Hardening</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Architecture-Overview.md" target="_blank" rel="noopener">Architecture Overview</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/modules/twingate-bootstrap/cloud-init.yaml.tftpl" target="_blank" rel="noopener"><code>cloud-init.yaml.tftpl</code></a></li>
+    </ul>
+  </aside>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
