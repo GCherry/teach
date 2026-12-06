@@ -7,7 +7,7 @@
 
 ## Phase 1 — Zero-Trust Network & Host Hardening
 
-- [Why ZTNA, Not a VPN](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Why-ZTNA-Not-a-VPN.md) — [Twingate Architecture](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Twingate.md)
+- [Why ZTNA, Not a VPN](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Why-ZTNA-Not-a-VPN.md) — [Twingate Architecture](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Twingate.md), [NIST SP 800-207](https://csrc.nist.gov/pubs/sp/800/207/final)
   Contrasts outbound-only identity-aware ZTNA Connectors against perimeter VPNs and public SSH bastions, including NIST SP 800-207 mapping and control-plane trade-offs. Use for: **Reference Sheet 0001** and **Lesson 0001**.
 - [DigitalOcean Network and Firewalls](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DigitalOcean-Network-and-Firewalls.md) — [AWS: The Same Four Pieces](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Provider-AWS-The-Same-Four-Pieces.md), [`stacks/00-foundation`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/00-foundation), [`stacks/10-access`](https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/10-access)
   Default-deny VPC segmentation, DigitalOcean tag-attached firewalls vs. AWS Security Group references, east-west stateful egress rules, and metadata endpoint limits. Use for: **Reference Sheet 0001** and **Lesson 0002**.

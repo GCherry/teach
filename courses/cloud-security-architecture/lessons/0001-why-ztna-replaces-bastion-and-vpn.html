@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0001: Why ZTNA Replaces the Bastion &amp; VPN</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0001-why-ztna-replaces-bastion-and-vpn">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link active" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Git, CLIs, APIs, JSON/YAML, and Docker mastered. Focus now: <strong>outbound-only ZTNA &amp; access boundaries</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 1 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="../reference/0001-ztna-firewall-hardening-matrix.html"><span>Ref 0001 · Phase 1 Matrix</span><span class="pill">Ready</span></a></li>
+          <li><a class="lesson-item current" href="./0001-why-ztna-replaces-bastion-and-vpn.html"><span>0001 · ZTNA vs. VPN</span><span class="pill">Active</span></a></li>
+          <li><span class="lesson-item"><span>0002 · VPC &amp; Firewalls</span><span class="pill">Next</span></span></li>
+          <li><span class="lesson-item"><span>0003 · Host Hardening</span><span class="pill">Locked</span></span></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 1 · Lesson 0001 · Zero-Trust Network &amp; Host Hardening</p>
+        <h1>Why ZTNA Replaces the Bastion &amp; VPN</h1>
+        <p class="lead">
+          Traditional cloud administration starts by opening an inbound door—an SSL VPN gateway on TCP 443 or an SSH bastion on TCP 22—and hoping authentication holds.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a>,
+          both the data plane and control plane operate with <strong>zero public inbound ports</strong> on every droplet by flipping the connection direction.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            In <a href="../MISSION.md">MISSION.md</a>, your first architectural goal is designing default-deny cloud networks where attackers scanning your public IP space find nothing to talk to.
+            Before you write firewall rules in Lesson 0002 or <code>cloud-init</code> templates in Lesson 0003, you need to understand why <strong>outbound-only ZTNA</strong> removes the inbound perimeter—and where its honest trade-offs live.
+          </p>
+        </div>
+
+        <h2>1. Why "Authenticate Once, Enter the Network" Fails</h2>
+        <p>
+          Remote-access VPNs and SSH jump hosts share two structural weaknesses that patching alone never eliminates:
+        </p>
+        <ul>
+          <li>
+            <strong>Public listeners invite pre-authentication compromise.</strong> An SSL VPN appliance (Ivanti Connect Secure, GlobalProtect, Citrix NetScaler, FortiOS) must expose TCP 443 to the entire internet and parse untrusted packets before login completes. That attack surface produced recurring zero-day chains—including <strong>CISA Emergency Directive 24-01</strong>—where attackers gained code execution before credentials were ever checked.
+          </li>
+          <li>
+            <strong>Network-level trust turns one credential into lateral reach.</strong> Once a peer clears the gateway, a VPN hands out an internal IP on a routable subnet. A single leaked, password-only legacy VPN account was enough to breach <strong>Colonial Pipeline (2021)</strong>. Similarly, an SSH bastion listening on TCP 22 becomes a single choke point: compromise the jump host or a forwarded SSH agent and every internal droplet behind it is reachable.
+          </li>
+        </ul>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0001-pred-scan">
+          <div class="callout-title">Prediction Lab · External Scan vs. Stolen Credential</div>
+          <div class="prediction-meta">
+            <span>$0 Mental Simulation</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            Suppose a cloud VPC (<code>10.78.0.0/24</code>) runs two Twingate Connectors (<code>access-tor1-connector-a</code> and <code>access-tor1-connector-b</code>) and one private admin target.
+            Before revealing the outcome, predict two things: (1) what an internet attacker running <code>nmap -Pn</code> against the connector public IPs observes, and (2) whether a stolen Twingate IdP session alone gives shell access to the target droplet.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Write your prediction for both (1) nmap -Pn and (2) stolen IdP session..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. External scan:</strong> Every port reports <code>filtered</code> (silent drop). Neither connector opens an inbound listener; both dial outbound TLS to the Twingate controller and relays.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>2. Stolen IdP session:</strong> Even if an attacker hijacks an authenticated Twingate client session, Twingate only forwards traffic to the exact private IP and port listed in that user's signed ACL (for example, TCP 22 with UDP and ICMP disabled)—and the target droplet still enforces an independent SSH key gate (<code>cah-admin</code>). Two separate barriers must fall.
+            </p>
+          </div>
+        </div>
+
+        <h2>2. The Outbound-Only ZTNA Model (Twingate)</h2>
+        <p>
+          Zero Trust Network Access (<a href="https://csrc.nist.gov/pubs/sp/800/207/final" target="_blank" rel="noopener">NIST SP 800-207</a>) separates <strong>control-plane authorization</strong> from <strong>data-plane transport</strong> and replaces inbound listening ports with outbound-only connectors inside your VPC:
+        </p>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 320" width="100%" height="auto" role="img" aria-label="Outbound-Only ZTNA Architecture Diagram" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <rect x="10" y="12" width="900" height="128" rx="10" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" />
+          <text x="26" y="34" font-size="12" font-weight="700" fill="var(--amber)">CONTROL PLANE · Identity, MFA &amp; Signed Per-Resource ACLs (No User Payload)</text>
+
+          <rect x="10" y="156" width="900" height="152" rx="10" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" />
+          <text x="26" y="178" font-size="12" font-weight="700" fill="var(--accent-ink)">DATA PLANE · Outbound-Only Connectors &amp; E2E Encrypted Tunnel (Zero Inbound Ports)</text>
+
+          <rect x="28" y="50" width="195" height="72" rx="8" fill="var(--svg-card)" stroke="var(--amber)" />
+          <text x="42" y="74" font-size="13" font-weight="700" fill="var(--ink)">Operator Laptop</text>
+          <text x="42" y="93" font-size="11.5" fill="var(--ink-muted)">Twingate Client + IdP MFA</text>
+          <text x="42" y="110" font-size="11.5" fill="var(--ink-muted)">SSH Key (cah-admin)</text>
+
+          <path d="M 223 86 L 288 86" stroke="var(--amber)" stroke-width="2" marker-end="url(#arrow-amber)" />
+          <text x="228" y="77" font-size="10.5" fill="var(--amber)">1. Auth</text>
+
+          <rect x="292" y="46" width="250" height="80" rx="8" fill="#d4af37" />
+          <text x="308" y="70" font-size="13" font-weight="700" fill="#0f1115">Twingate Controller + IdP</text>
+          <text x="308" y="89" font-size="11.5" fill="#1f232b">• Verifies SSO + MFA + device posture</text>
+          <text x="308" y="107" font-size="11.5" fill="#1f232b">• Issues signed ACL (1 IP : 1 port)</text>
+
+          <rect x="598" y="50" width="290" height="72" rx="8" fill="var(--svg-card)" stroke="var(--border)" />
+          <text x="614" y="74" font-size="12.5" font-weight="700" fill="var(--ink)">Public Internet Scanners</text>
+          <text x="614" y="93" font-size="11.5" fill="var(--bad)">nmap -Pn → 100% filtered (dropped)</text>
+          <text x="614" y="110" font-size="11.5" fill="var(--ink-muted)">No inbound rule exists on VPC firewall</text>
+
+          <rect x="28" y="196" width="195" height="92" rx="8" fill="var(--svg-card)" stroke="var(--accent)" />
+          <text x="42" y="220" font-size="13" font-weight="700" fill="var(--ink)">Encrypted Client</text>
+          <text x="42" y="239" font-size="11.5" fill="var(--ink-muted)">• P2P UDP (NAT traversal)</text>
+          <text x="42" y="256" font-size="11.5" fill="var(--ink-muted)">• Fallback via Relay</text>
+          <text x="42" y="273" font-size="11.5" fill="var(--ink-muted)">• Sees private IP only</text>
+
+          <path d="M 223 242 L 288 242" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-gold)" />
+
+          <rect x="292" y="196" width="210" height="92" rx="8" fill="var(--svg-card)" stroke="var(--accent)" />
+          <text x="308" y="220" font-size="13" font-weight="700" fill="var(--ink)">Twingate Relays</text>
+          <text x="308" y="239" font-size="11.5" fill="var(--ink-muted)">• Fallback path only</text>
+          <text x="308" y="256" font-size="11.5" fill="var(--ink-muted)">• Blind to E2E ciphertext</text>
+          <text x="308" y="273" font-size="11.5" fill="var(--ink-muted)">• Dialed outbound (30000-31000)</text>
+
+          <path d="M 556 242 L 506 242" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-gold)" />
+          <text x="506" y="232" font-size="10.5" fill="var(--accent-ink)">Outbound</text>
+
+          <rect x="558" y="192" width="330" height="100" rx="10" fill="var(--svg-store)" stroke="var(--accent)" />
+          <text x="574" y="216" font-size="13" font-weight="700" fill="#f3f4f6">DigitalOcean VPC (10.78.0.0/24 · tor1)</text>
+          <text x="574" y="236" font-size="11.5" fill="#ecd078">2 Connectors: access-tor1-connector-a / b</text>
+          <text x="574" y="255" font-size="11.5" fill="#9ca3af">• Outbound TLS 443 + 30000-31000 + UDP P2P</text>
+          <text x="574" y="274" font-size="11.5" fill="#f3f4f6">• Forwards authorized TCP 22 → Target Droplet</text>
+
+          <defs>
+            <marker id="arrow-gold" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#d4af37" />
+            </marker>
+            <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#e5a93c" />
+            </marker>
+          </defs>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Connectors inside <code>10.78.0.0/24</code> dial outbound to Twingate infrastructure; client traffic travels end-to-end encrypted (P2P when NAT allows, Relay as fallback) and terminates at one scoped host and port.
+        </div>
+      </div>
+
+      <div class="prose">
+        <p>
+          Look closely at the outbound ports a Twingate Connector requires in <code>Clouds-Against-Humanity</code>:
+          <code>TCP 443</code> (controller, relays, package downloads), <code>TCP 30000–31000</code> (relay fallback), <code>UDP</code> any port (peer-to-peer NAT traversal), plus baseline OS services (<code>TCP 80</code> Ubuntu mirrors, <code>TCP/UDP 53</code> DNS, <code>UDP 123</code> NTP via <code>chrony</code>).
+          <strong>Inbound from the internet: none.</strong>
+        </p>
+
+        <h2>3. Honest Trade-Offs: Where ZTNA Is Not Magic</h2>
+        <p>
+          Good security architecture weighs real trade-offs instead of repeating vendor slogans. Compare these five limits directly against <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Reference Sheet 0001</a>:
+        </p>
+        <ol>
+          <li>
+            <strong>WireGuard is not an SSL VPN appliance.</strong> WireGuard ignores unauthenticated packets silently and has a minimal attack surface. However, its authorization model is still subnet routing (<code>AllowedIPs</code>) over a listening UDP port—per-user, per-resource IdP policy is not native.
+          </li>
+          <li>
+            <strong>Site-to-site tunnels are a different job.</strong> Stitching two networks you control (such as a home lab and a colo rack) is still cleanly solved by WireGuard or IPsec. ZTNA solves <em>people and services reaching specific resources</em>.
+          </li>
+          <li>
+            <strong>You trust the ZTNA vendor's control plane.</strong> Twingate's controller issues signed ACLs. Mitigations in <code>Clouds-Against-Humanity</code>: delegate login to an IdP with MFA, scope every resource to one host and port, keep data end-to-end encrypted to connectors you run, and require an independent SSH key on the droplet. If SaaS control-plane trust is unacceptable, self-host <strong>OpenZiti</strong>, <strong>NetBird</strong>, or <strong>Headscale</strong>—accepting the operational cost of patching and defending that control plane yourself.
+          </li>
+          <li>
+            <strong>Vendor availability affects access.</strong> Running two connectors (<code>connector-a</code> and <code>connector-b</code>) survives a single droplet failure, not a Twingate control-plane outage. In this lab, recovery rebuilds stateless droplets via Spacelift (which never depends on Twingate); production systems may keep a tightly scoped break-glass path.
+          </li>
+          <li>
+            <strong>ZTNA does not cure a compromised laptop.</strong> Malware on an authorized endpoint can still touch every resource that user's group is granted. Endpoint patching, MFA, and device posture remain mandatory.
+          </li>
+        </ol>
+
+        <h2>4. Practice 1: Connection-Path Router</h2>
+        <p>
+          Classify each traffic or credential flow below by selecting the <strong>Primary Plane / Component</strong>, <strong>Inbound Internet Port Needed</strong>, and <strong>Blast-Radius Guardrail</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>ZTNA Connection-Path Router</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Routing</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Sign-in and MFA happen at the IdP + Twingate Controller, issuing a signed per-resource ACL without touching user payload or opening VPC ports.">
+          <div class="scenario-title">Scenario A: Operator signs in with SSO + MFA to request SSH access to a private droplet</div>
+          <div class="scenario-desc">Laptop Twingate Client authenticates the human identity and requests a short-lived authorization grant for <code>10.78.0.12:22</code>.</div>
+          <div class="scenario-controls">
+            <label>Primary Plane / Component
+              <select data-expected="controller" data-hint="Identity verification and signed ACL issuance belong to the Controller + IdP control plane.">
+                <option value="">-- Choose Component --</option>
+                <option value="controller">Twingate Controller + IdP (Control Plane)</option>
+                <option value="connector">Outbound Connector (VPC Data Plane)</option>
+                <option value="relay">Twingate Relay (Encrypted Fallback)</option>
+                <option value="target">Target Droplet SSH Daemon (Host Gate)</option>
+              </select>
+            </label>
+            <label>Inbound VPC Port Needed
+              <select data-expected="none" data-hint="Neither the client nor the controller needs an inbound port opened on the VPC.">
+                <option value="">-- Choose Inbound Port --</option>
+                <option value="none">None (0 public inbound ports)</option>
+                <option value="tcp22">Public TCP 22 (SSH)</option>
+                <option value="tcp443">Public TCP 443 (HTTPS listener)</option>
+              </select>
+            </label>
+            <label>Blast-Radius Guardrail
+              <select data-expected="scoped_acl" data-hint="The controller scopes authorization to one private IP and one port rather than an entire VPC CIDR.">
+                <option value="">-- Choose Guardrail --</option>
+                <option value="scoped_acl">Per-resource signed ACL (1 IP + 1 port)</option>
+                <option value="e2e_blind">Blind relay forwarding of E2E ciphertext</option>
+                <option value="ssh_key">Independent SSH key gate (cah-admin)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Connectors dial outbound TLS (TCP 443 / 30000-31000) and UDP P2P from inside 10.78.0.0/24, leaving zero public inbound ports on the cloud firewall.">
+          <div class="scenario-title">Scenario B: Booting <code>access-tor1-connector-a</code> inside DigitalOcean VPC <code>10.78.0.0/24</code></div>
+          <div class="scenario-desc">Connector boots from <code>cloud-init</code> and establishes its control channel and relay readiness so it can broker private sessions.</div>
+          <div class="scenario-controls">
+            <label>Primary Plane / Component
+              <select data-expected="connector" data-hint="The Connector inside the VPC initiates outbound connections to join the Twingate fabric.">
+                <option value="">-- Choose Component --</option>
+                <option value="controller">Twingate Controller + IdP (Control Plane)</option>
+                <option value="connector">Outbound Connector (VPC Data Plane)</option>
+                <option value="relay">Twingate Relay (Encrypted Fallback)</option>
+                <option value="target">Target Droplet SSH Daemon (Host Gate)</option>
+              </select>
+            </label>
+            <label>Inbound VPC Port Needed
+              <select data-expected="none" data-hint="Connectors initiate all connections outbound; public inbound stays default-deny.">
+                <option value="">-- Choose Inbound Port --</option>
+                <option value="none">None (0 public inbound ports)</option>
+                <option value="tcp22">Public TCP 22 (SSH)</option>
+                <option value="tcp443">Public TCP 443 (HTTPS listener)</option>
+              </select>
+            </label>
+            <label>Blast-Radius Guardrail
+              <select data-expected="outbound_only" data-hint="Outbound-only dialing eliminates pre-auth edge listeners so external scanners see filtered ports.">
+                <option value="">-- Choose Guardrail --</option>
+                <option value="outbound_only">Outbound-only TLS/UDP eliminates edge listeners</option>
+                <option value="scoped_acl">Per-resource signed ACL (1 IP + 1 port)</option>
+                <option value="ssh_key">Independent SSH key gate (cah-admin)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="When strict corporate NAT blocks direct P2P UDP traversal, traffic falls back through Twingate Relays while remaining end-to-end encrypted between Client and Connector.">
+          <div class="scenario-title">Scenario C: Strict hotel NAT blocks UDP peer-to-peer traversal during an active SSH session</div>
+          <div class="scenario-desc">Encrypted session packets cannot traverse NAT directly between the laptop and <code>access-tor1-connector-b</code>.</div>
+          <div class="scenario-controls">
+            <label>Primary Plane / Component
+              <select data-expected="relay" data-hint="Twingate Relays carry fallback traffic when direct P2P UDP hole-punching is blocked.">
+                <option value="">-- Choose Component --</option>
+                <option value="controller">Twingate Controller + IdP (Control Plane)</option>
+                <option value="connector">Outbound Connector (VPC Data Plane)</option>
+                <option value="relay">Twingate Relay (Encrypted Fallback)</option>
+                <option value="target">Target Droplet SSH Daemon (Host Gate)</option>
+              </select>
+            </label>
+            <label>Inbound VPC Port Needed
+              <select data-expected="none" data-hint="Connectors already maintain outbound TCP 30000-31000 / 443 connections to Relays—still zero inbound ports.">
+                <option value="">-- Choose Inbound Port --</option>
+                <option value="none">None (0 public inbound ports)</option>
+                <option value="tcp22">Public TCP 22 (SSH)</option>
+                <option value="tcp443">Public TCP 443 (HTTPS listener)</option>
+              </select>
+            </label>
+            <label>Blast-Radius Guardrail
+              <select data-expected="e2e_blind" data-hint="Relays only forward ciphertext; they cannot decrypt the client-to-connector payload.">
+                <option value="">-- Choose Guardrail --</option>
+                <option value="scoped_acl">Per-resource signed ACL (1 IP + 1 port)</option>
+                <option value="e2e_blind">Blind relay forwarding of E2E ciphertext</option>
+                <option value="ssh_key">Independent SSH key gate (cah-admin)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Even after ZTNA routes TCP 22 from the connector to the private droplet, the droplet enforces its own SSH key gate (cah-admin) as a second independent barrier.">
+          <div class="scenario-title">Scenario D: Authorized TCP 22 packet leaves the connector and arrives at the target droplet</div>
+          <div class="scenario-desc">Traffic has cleared IdP MFA and the signed Twingate ACL; the operator now attempts to open an interactive shell on the host.</div>
+          <div class="scenario-controls">
+            <label>Primary Plane / Component
+              <select data-expected="target" data-hint="The target droplet's sshd enforces the final host-level authentication barrier.">
+                <option value="">-- Choose Component --</option>
+                <option value="controller">Twingate Controller + IdP (Control Plane)</option>
+                <option value="connector">Outbound Connector (VPC Data Plane)</option>
+                <option value="relay">Twingate Relay (Encrypted Fallback)</option>
+                <option value="target">Target Droplet SSH Daemon (Host Gate)</option>
+              </select>
+            </label>
+            <label>Inbound VPC Port Needed
+              <select data-expected="none" data-hint="SSH arrives privately inside the VPC from the connector tag; zero public inbound TCP 22 is opened.">
+                <option value="">-- Choose Inbound Port --</option>
+                <option value="none">None (0 public inbound ports)</option>
+                <option value="tcp22">Public TCP 22 (SSH)</option>
+                <option value="tcp443">Public TCP 443 (HTTPS listener)</option>
+              </select>
+            </label>
+            <label>Blast-Radius Guardrail
+              <select data-expected="ssh_key" data-hint="An independent SSH key on the droplet means even a compromised ZTNA control plane cannot open a shell alone.">
+                <option value="">-- Choose Guardrail --</option>
+                <option value="scoped_acl">Per-resource signed ACL (1 IP + 1 port)</option>
+                <option value="e2e_blind">Blind relay forwarding of E2E ciphertext</option>
+                <option value="ssh_key">Independent SSH key gate (cah-admin)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Reference Sheet 0001</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does an outbound-only ZTNA Connector eliminate the class of pre-authentication edge exploits seen on SSL VPN appliances?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Encryption protects traffic in transit, but an SSL VPN already uses TLS on TCP 443 and still exposes pre-auth parsing code to the internet.">Connectors switch TLS handshakes to custom binary framing that external scanners cannot parse.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Because connectors initiate all connections outbound, the VPC firewall keeps zero public inbound ports open for untrusted pre-auth packets to reach.">Connectors dial outbound to the fabric so zero public inbound listeners exist on the VPC edge.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Twingate Connectors still run standard Linux packages and require automatic security updates and host hardening.">Connectors run on immutable hardware appliances that cannot execute unauthorized user-space code.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="IP allowlists are brittle for roaming engineers and still leave a listening port exposed to spoofed or shared-NAT sources.">Connectors restrict inbound TCP 443 access to a static allowlist of corporate office IP ranges.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why does <code>Clouds-Against-Humanity</code> still treat WireGuard differently from ZTNA for human admin access, even though WireGuard ignores unauthenticated packets?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="WireGuard is widely respected for its modern cryptography (ChaCha20, Curve25519, BLAKE2s); the cryptography was never the issue.">WireGuard relies on legacy cipher suites that fail modern federal encryption compliance checks.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="WireGuard runs cleanly on standard Linux kernels including Ubuntu droplets on DigitalOcean.">WireGuard cannot run inside cloud virtual private networks without dedicated hardware routers.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="WireGuard is a strong choice for site-to-site network links; its limitation is human per-resource identity policy, not throughput.">WireGuard degrades SSH throughput severely whenever traffic crosses cloud regional boundaries.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="WireGuard still opens a listening UDP port and authorizes by subnet routing (AllowedIPs) rather than native per-user, per-resource IdP policy.">WireGuard still uses a listening UDP port and subnet routing rather than per-resource IdP ACLs.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. What architectural controls in <code>Clouds-Against-Humanity</code> mitigate the risk of trusting Twingate's hosted control plane?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Delegating login to an MFA-enforced IdP, scoping ACLs to one host and port, encrypting end-to-end to your connector, and requiring an independent SSH key create layered defense.">IdP MFA delegation, single host-port ACLs, E2E connector encryption, and independent SSH keys.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Opening a public SSH bastion reintroduces the exact internet-facing attack surface ZTNA was chosen to eliminate.">Public TCP 22 bastion listeners, shared root passwords, flat VPC subnets, and daily key resets.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Running two connectors protects against a single connector host failing, not against a compromise of the SaaS control plane.">Deploying two staggered connectors in separate availability zones with automatic DNS failover.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Relays only carry fallback ciphertext; disabling them hurts connectivity under strict NAT without changing control-plane trust.">Disabling Twingate Relays completely so all client traffic must traverse direct corporate MPLS.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. If Twingate's SaaS control plane suffers a major outage, what happens to the two connectors (<code>connector-a</code> and <code>connector-b</code>), and how does the lab recover?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Connectors do not open public SSH ports on outage; failing open would destroy the zero-inbound security invariant.">Both connectors automatically fail open and expose temporary public TCP 22 listeners for admins.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Two connectors survive one connector host dying, but new sessions still depend on the Twingate control plane.">The second connector promotes itself to a local controller and keeps issuing signed user ACLs.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Dual connectors protect against single-host loss, not vendor outages; CAH recovers stateless droplets via Spacelift, which operates independently of Twingate.">Admin ZTNA access pauses during the vendor outage, while stateless hosts rebuild via Spacelift.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Relays cannot authorize new identities or issue ACLs without the controller; they only forward encrypted fallback streams.">Twingate Relays cache every user's IdP token indefinitely and bypass the controller completely.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>6. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., When is self-hosting OpenZiti or NetBird worth the operational overhead?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>ZTNA vs. VPN Analysis:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Why-ZTNA-Not-a-VPN.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Why ZTNA, Not a VPN</a></li>
+          <li><strong>Connector Architecture &amp; Ports:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Twingate.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Twingate</a></li>
+          <li><strong>Data Plane vs. Control Plane:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Architecture-Overview.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Architecture Overview</a></li>
+          <li><strong>Zero Trust Standard:</strong> <a href="https://csrc.nist.gov/pubs/sp/800/207/final" target="_blank" rel="noopener">NIST SP 800-207: Zero Trust Architecture</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0001 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0001 · Quick Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Outbound-only Twingate Connector ports (inbound from internet: <strong>none</strong>):</p>
+    <pre><code>TCP 443          Controller, relays, apt TLS
+TCP 30000-31000  Twingate relay fallback
+UDP (any)        Peer-to-peer NAT traversal
+TCP/UDP 53       DNS resolution
+UDP 123          NTP via chrony
+TCP 80           Ubuntu package mirrors</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Layered Access Gate:</strong> IdP SSO + MFA → Signed per-resource ACL (<code>1 IP : 1 port</code>) → E2E encrypted tunnel → Independent SSH key (<code>cah-admin</code>).
+    </p>
+    <p style="margin-top: 1rem;">
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Full Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
