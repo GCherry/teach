@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0003: First-Boot Host Hardening &amp; Blast Radius</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0003-first-boot-host-hardening-and-blast-radius">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link active" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Lessons 0001–0002 locked in ZTNA and tag firewalls. Focus now: <strong>first-boot host hardening, key pinning, and blast radius</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 1 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="../reference/0001-ztna-firewall-hardening-matrix.html"><span>Ref 0001 · Phase 1 Matrix</span><span class="pill">Ready</span></a></li>
+          <li><a class="lesson-item" href="./0001-why-ztna-replaces-bastion-and-vpn.html"><span>0001 · ZTNA vs. VPN</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html"><span>0002 · VPC &amp; Firewalls</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0003-first-boot-host-hardening-and-blast-radius.html"><span>0003 · Host Hardening</span><span class="pill">Active</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 1 · Lesson 0003 · Zero-Trust Network &amp; Host Hardening</p>
+        <h1>First-Boot Host Hardening and Blast Radius</h1>
+        <p class="lead">
+          The cloud firewall from <a href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a> is the outer wall.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a>,
+          <code>cloud-init</code> hardens the house itself <strong>before any human can sign in</strong>—because an <em>assume breach</em> architecture never treats a single outer perimeter as sufficient.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            In <a href="../MISSION.md">MISSION.md</a>, Phase 1 closes by pairing ZTNA and default-deny firewalls with first-boot host hardening and bounded blast radius.
+            Ask three questions of every host you build: <strong>(1) If compromised, what can it reach?</strong> (Contain), <strong>(2) How will I know?</strong> (Detect), and <strong>(3) How do I rebuild cleanly?</strong> (Recover).
+          </p>
+        </div>
+
+        <h2>1. Assume Breach, Defense in Depth, and Blast Radius</h2>
+        <p>
+          Defenders must be right every day; an attacker only needs to be right once. Keep three distinct security concepts sharp:
+        </p>
+        <ul>
+          <li><strong>Blast radius:</strong> The exact size of damage when one control fails—every credential on disk, every metadata endpoint, and every network path a compromised host can reach.</li>
+          <li><strong>Assume breach:</strong> A planning rule that treats failure as inevitable alongside prevention, structuring systems to <em>Prevent → Contain → Detect → Recover</em>.</li>
+          <li><strong>Defense in depth:</strong> Stacking independent layers (cloud firewall + host <code>sshd</code> hardening + opt-in <code>nftables</code> + pinned package keys + stateless rebuilds) so one mistake does not collapse the entire host.</li>
+        </ul>
+
+        <h2>2. First-Boot Hardening via <code>cloud-init</code> (Before Any Human Logs In)</h2>
+        <p>
+          For stateless droplets, running hardening inside <code>modules/twingate-bootstrap/cloud-init.yaml.tftpl</code> puts host configuration directly inside OpenTofu plans and pull request reviews—no SSH-in-to-configure race window and no Ansible drift. Any template edit forces a clean droplet replacement, rolled out one connector at a time.
+        </p>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 300" width="100%" height="auto" role="img" aria-label="First-Boot cloud-init Hardening Pipeline and Defense-in-Depth Layers" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <rect x="12" y="16" width="206" height="196" rx="8" fill="var(--svg-card)" stroke="var(--accent)" />
+          <text x="26" y="40" font-size="12.5" font-weight="700" fill="var(--accent-ink)">1. Identity &amp; SSH Gate</text>
+          <text x="26" y="62" font-size="11" fill="var(--ink)">• User: cah-admin (key only)</text>
+          <text x="26" y="80" font-size="11" fill="var(--ink-muted)">• lock_passwd, root disabled</text>
+          <text x="26" y="98" font-size="11" fill="var(--ink-muted)">• 99-cah-hardening.conf:</text>
+          <text x="34" y="114" font-size="10.5" fill="var(--ink-muted)">PermitRootLogin no</text>
+          <text x="34" y="130" font-size="10.5" fill="var(--ink-muted)">PasswordAuthentication no</text>
+          <text x="34" y="146" font-size="10.5" fill="var(--ink-muted)">MaxAuthTries 3</text>
+          <text x="26" y="168" font-size="11" fill="var(--ok)">• Runs sshd -t before restart</text>
+          <text x="26" y="186" font-size="11" fill="var(--ink-muted)">• connector.conf (0600 root)</text>
+
+          <path d="M 218 114 L 240 114" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-gold)" />
+
+          <rect x="244" y="16" width="206" height="196" rx="8" fill="var(--svg-card)" stroke="var(--accent)" />
+          <text x="258" y="40" font-size="12.5" font-weight="700" fill="var(--accent-ink)">2. Sysctl &amp; Auto-Patch</text>
+          <text x="258" y="62" font-size="11" fill="var(--ink)">• 99-cah-hardening.conf:</text>
+          <text x="266" y="78" font-size="10.5" fill="var(--ink-muted)">SYN cookies, no redirects</text>
+          <text x="266" y="94" font-size="10.5" fill="var(--ink-muted)">rp_filter=2 (loose dual-NIC)</text>
+          <text x="258" y="116" font-size="11" fill="var(--ink)">• 52cah-unattended-upgrades</text>
+          <text x="266" y="132" font-size="10.5" fill="var(--ink-muted)">Security origins only</text>
+          <text x="266" y="148" font-size="10.5" fill="var(--ink-muted)">Staggered reboots: 04/05h</text>
+          <text x="258" y="168" font-size="11" fill="var(--ink)">• DPkg::Lock::Timeout 300</text>
+          <text x="258" y="186" font-size="11" fill="var(--ink-muted)">• chrony NTP clock sync</text>
+
+          <path d="M 450 114 L 472 114" stroke="var(--accent)" stroke-width="2" marker-end="url(#arrow-gold)" />
+
+          <rect x="476" y="16" width="206" height="196" rx="8" fill="var(--svg-card)" stroke="var(--amber)" />
+          <text x="490" y="40" font-size="12.5" font-weight="700" fill="var(--amber)">3. Key Pinning Gate</text>
+          <text x="490" y="62" font-size="11" fill="var(--ink)">• cah-apt-key-check</text>
+          <text x="490" y="80" font-size="11" fill="var(--ink-muted)">• Verifies Twingate GPG key</text>
+          <text x="490" y="98" font-size="11" fill="var(--ink-muted)">  against pinned fingerprint</text>
+          <text x="490" y="118" font-size="11" fill="var(--bad)">• Refuses unexpected keys</text>
+          <text x="490" y="136" font-size="11" fill="var(--ink-muted)">• Retries 10x (30s wait)</text>
+          <text x="490" y="154" font-size="11" fill="var(--bad)">• Fails loudly if mismatch</text>
+          <text x="490" y="176" font-size="11" fill="var(--ink-muted)">• Zero tokens printed in</text>
+          <text x="490" y="192" font-size="11" fill="var(--ink-muted)">  install output</text>
+
+          <path d="M 682 114 L 704 114" stroke="var(--amber)" stroke-width="2" marker-end="url(#arrow-amber)" />
+
+          <rect x="708" y="16" width="200" height="196" rx="8" fill="var(--svg-store)" stroke="var(--ok)" />
+          <text x="722" y="40" font-size="12.5" font-weight="700" fill="#34d399">4. Opt-In nftables</text>
+          <text x="722" y="62" font-size="11" fill="#f3f4f6">• inet cah_host:</text>
+          <text x="730" y="78" font-size="10.5" fill="#9ca3af">Default-drop inbound</text>
+          <text x="730" y="94" font-size="10.5" fill="#9ca3af">TCP 22 private blocks only</text>
+          <text x="722" y="116" font-size="11" fill="#f3f4f6">• inet cah_metadata:</text>
+          <text x="730" y="132" font-size="10.5" fill="#9ca3af">Blocks 169.254.169.254</text>
+          <text x="730" y="148" font-size="10.5" fill="#9ca3af">Allows root + do-agent</text>
+          <text x="722" y="172" font-size="10.5" fill="#ecd078">• Staged rollout: ["a"] first,</text>
+          <text x="730" y="188" font-size="10.5" fill="#ecd078">verify SSH, then ["a","b"]</text>
+
+          <rect x="12" y="228" width="896" height="58" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" />
+          <text x="28" y="252" font-size="12" font-weight="700" fill="var(--amber)">Asymmetric Outbound Risk (Why Egress Still Matters)</text>
+          <text x="28" y="272" font-size="11.5" fill="var(--ink)">Zero inbound blocks initial entry, NOT outbound C2 or data exfiltration over allowed TCP 443 / UDP any—so restrict metadata, scope egress per tag, and keep hosts stateless.</text>
+
+          <defs>
+            <marker id="arrow-gold" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#d4af37" />
+            </marker>
+            <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#e5a93c" />
+            </marker>
+          </defs>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Four sequential <code>cloud-init</code> hardening stages establish host defense in depth before any operator connects.
+        </div>
+      </div>
+
+      <div class="prose">
+        <h2>3. Supply-Chain Key Pinning &amp; Unrestricted Outbound Risk</h2>
+        <p>
+          Two subtle host-level risks catch teams who only think about inbound ports:
+        </p>
+        <ul>
+          <li>
+            <strong>Cryptographic apt-key pinning (<code>cah-apt-key-check</code>):</strong> Piping an unverified remote install script straight into <code>sudo bash</code> hands root to whoever controls the vendor CDN or apt mirror. Before installing the Twingate package, <code>cloud-init</code> inspects the downloaded vendor keyring, verifies it matches the pinned GPG fingerprint, refuses any unexpected key, and fails loudly after retries rather than executing unverified root packages.
+          </li>
+          <li>
+            <strong>Asymmetric risk of open outbound traffic:</strong> Even with zero inbound listeners, a droplet must reach external HTTPS/DNS mirrors (and connectors need <code>UDP any</code> for Twingate P2P). If an attacker gains code execution inside a host, open egress provides a ready-made command-and-control (C2) and data-exfiltration channel—and an unguarded cloud metadata service (<code>169.254.169.254</code>) exposes <code>user_data</code> containing connector tokens. CAH counters this by scoping <code>UDP any</code> strictly to <code>cah-connector-tor1</code>, building an opt-in <code>inet cah_metadata</code> table, and keeping droplets stateless so compromise triggers full replacement and token rotation.
+          </li>
+        </ul>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0003-pred-metadata">
+          <div class="callout-title">Prediction Lab · Cloud Metadata Lock &amp; the <code>do-agent</code> Exemption</div>
+          <div class="prediction-meta">
+            <span>$0 Mental Simulation</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            Suppose a non-root process on a connector droplet is compromised and runs <code>curl http://169.254.169.254/metadata/v1/user-data</code>.
+            Predict (1) what the attacker recovers when <code>metadata_lock = false</code>, and (2) why CAH's <code>inet cah_metadata</code> nftables table exempts both <code>root</code> and <code>do-agent</code> (when that user exists) instead of blocking <code>169.254.169.254</code> for every UID.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict (1) what user-data leaks and (2) why do-agent is exempted..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. When <code>metadata_lock = false</code>:</strong> Any local process can read <code>cloud-init</code> <code>user-data</code> from <code>169.254.169.254</code>, which contains the connector bootstrap tokens—allowing token theft and egress exfiltration over allowed TCP 443.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>2. Why <code>do-agent</code> is exempted:</strong> DigitalOcean's monitoring agent runs as UID <code>do-agent</code> and uses <code>169.254.169.254</code> as its metric proxy; blocking it would silently break droplet telemetry. Checking whether <code>do-agent</code> exists keeps the same template portable to AWS, where that user does not exist.
+            </p>
+          </div>
+        </div>
+
+        <h2>4. Practice 1: Predict the Blast Radius</h2>
+        <p>
+          For each failure scenario below, trace <strong>Which Control Still Holds (or Catches It)</strong>, <strong>Remaining Blast Radius</strong>, and <strong>Correct Recovery / Design Action</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Predict the Blast Radius — Failure Drill</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Blast Radius</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Defense in depth shines here: even if a misconfigured cloud firewall opens TCP 22, cloud-init sshd hardening refuses passwords and root logins, and optional inet cah_host drops non-private SSH.">
+          <div class="scenario-title">Scenario A: A mistaken cloud firewall edit exposes TCP 22 to <code>0.0.0.0/0</code> on a connector</div>
+          <div class="scenario-desc">An operator bypasses CI and accidentally opens public TCP 22 on DigitalOcean; internet bots immediately begin brute-forcing SSH.</div>
+          <div class="scenario-controls">
+            <label>Control That Still Holds
+              <select data-expected="sshd_host" data-hint="Host-level sshd hardening (key-only cah-admin, no passwords, no root) and opt-in inet cah_host remain active.">
+                <option value="">-- Choose Control --</option>
+                <option value="sshd_host">cloud-init sshd hardening + opt-in inet cah_host</option>
+                <option value="key_pin">cah-apt-key-check pinned GPG verification</option>
+                <option value="tag_vpc">Narrow VPC tag firewalls + stateless rebuild</option>
+                <option value="staggered">Staggered reboot &amp; cron.d windows (04h / 05h)</option>
+              </select>
+            </label>
+            <label>Remaining Blast Radius
+              <select data-expected="scan_noise" data-hint="Bots cannot brute-force passwords, though sshd is now exposed to internet pre-auth traffic until fixed.">
+                <option value="">-- Choose Blast Radius --</option>
+                <option value="scan_noise">Public sshd exposure (no password login possible)</option>
+                <option value="boot_halt">Boot halts cleanly; zero untrusted packages installed</option>
+                <option value="egress_token">Metadata token theft + C2 over allowed outbound ports</option>
+                <option value="single_drop">One connector reboots while the second serves traffic</option>
+              </select>
+            </label>
+            <label>Recovery / Design Action
+              <select data-expected="restore_fw" data-hint="Remove the 0.0.0.0/0 rule via OpenTofu/Spacelift and verify zero open ports externally.">
+                <option value="">-- Choose Action --</option>
+                <option value="restore_fw">Restore zero-inbound firewall via OpenTofu + verify externally</option>
+                <option value="verify_vendor">Inspect vendor key rotation notice before updating pin</option>
+                <option value="rebuild_rotate">Rebuild stateless droplet via OpenTofu + rotate tokens</option>
+                <option value="keep_stagger">Keep separate cron.d times (never shared cron.weekly)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="cah-apt-key-check refuses unexpected GPG keys, retries 10 times, and fails loudly so a compromised mirror or silent key swap never installs root code.">
+          <div class="scenario-title">Scenario B: Upstream vendor apt keyring contains an unexpected GPG key during first boot</div>
+          <div class="scenario-desc">While provisioning a fresh droplet, the downloaded Twingate repository keyring does not match the pinned fingerprint in <code>cloud-init</code>.</div>
+          <div class="scenario-controls">
+            <label>Control That Still Holds
+              <select data-expected="key_pin" data-hint="cah-apt-key-check compares the downloaded keyring against the pinned fingerprint before apt installs.">
+                <option value="">-- Choose Control --</option>
+                <option value="sshd_host">cloud-init sshd hardening + opt-in inet cah_host</option>
+                <option value="key_pin">cah-apt-key-check pinned GPG verification</option>
+                <option value="tag_vpc">Narrow VPC tag firewalls + stateless rebuild</option>
+                <option value="staggered">Staggered reboot &amp; cron.d windows (04h / 05h)</option>
+              </select>
+            </label>
+            <label>Remaining Blast Radius
+              <select data-expected="boot_halt" data-hint="The install refuses the unpinned key and fails loudly rather than running unverified root packages.">
+                <option value="">-- Choose Blast Radius --</option>
+                <option value="scan_noise">Public sshd exposure (no password login possible)</option>
+                <option value="boot_halt">Boot halts cleanly; zero untrusted packages installed</option>
+                <option value="egress_token">Metadata token theft + C2 over allowed outbound ports</option>
+                <option value="single_drop">One connector reboots while the second serves traffic</option>
+              </select>
+            </label>
+            <label>Recovery / Design Action
+              <select data-expected="verify_vendor" data-hint="Verify whether the vendor legitimately rotated its signing key before updating the pin in a reviewed PR.">
+                <option value="">-- Choose Action --</option>
+                <option value="restore_fw">Restore zero-inbound firewall via OpenTofu + verify externally</option>
+                <option value="verify_vendor">Inspect vendor key rotation notice before updating pin</option>
+                <option value="rebuild_rotate">Rebuild stateless droplet via OpenTofu + rotate tokens</option>
+                <option value="keep_stagger">Keep separate cron.d times (never shared cron.weekly)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Even with zero inbound ports, an attacker inside a droplet with metadata_lock=false can read user-data tokens and dial out over TCP 443 / UDP any; narrow tag rules contain lateral pivot, and stateless rebuild + rotation recover.">
+          <div class="scenario-title">Scenario C: Compromised unprivileged process runs inside <code>connector-a</code> with <code>metadata_lock = false</code></div>
+          <div class="scenario-desc">Code execution occurs inside a connector droplet; zero public inbound ports are open, but outbound TCP 443 and UDP any are permitted.</div>
+          <div class="scenario-controls">
+            <label>Control That Still Holds
+              <select data-expected="tag_vpc" data-hint="VPC tag firewalls restrict lateral movement to other workloads, while stateless IaC enables clean replacement.">
+                <option value="">-- Choose Control --</option>
+                <option value="sshd_host">cloud-init sshd hardening + opt-in inet cah_host</option>
+                <option value="key_pin">cah-apt-key-check pinned GPG verification</option>
+                <option value="tag_vpc">Narrow VPC tag firewalls + stateless rebuild</option>
+                <option value="staggered">Staggered reboot &amp; cron.d windows (04h / 05h)</option>
+              </select>
+            </label>
+            <label>Remaining Blast Radius
+              <select data-expected="egress_token" data-hint="Without metadata_lock, local processes can read 169.254.169.254 user-data tokens and exfiltrate over open egress.">
+                <option value="">-- Choose Blast Radius --</option>
+                <option value="scan_noise">Public sshd exposure (no password login possible)</option>
+                <option value="boot_halt">Boot halts cleanly; zero untrusted packages installed</option>
+                <option value="egress_token">Metadata token theft + C2 over allowed outbound ports</option>
+                <option value="single_drop">One connector reboots while the second serves traffic</option>
+              </select>
+            </label>
+            <label>Recovery / Design Action
+              <select data-expected="rebuild_rotate" data-hint="Destroy and rebuild the stateless droplet via OpenTofu and rotate the exposed Twingate connector tokens.">
+                <option value="">-- Choose Action --</option>
+                <option value="restore_fw">Restore zero-inbound firewall via OpenTofu + verify externally</option>
+                <option value="verify_vendor">Inspect vendor key rotation notice before updating pin</option>
+                <option value="rebuild_rotate">Rebuild stateless droplet via OpenTofu + rotate tokens</option>
+                <option value="keep_stagger">Keep separate cron.d times (never shared cron.weekly)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Staggering automatic reboots (04:00 vs. 05:00) and weekly connector updates (04:30 vs. 05:30 in cron.d) ensures both connectors never restart simultaneously.">
+          <div class="scenario-title">Scenario D: Daily <code>unattended-upgrades</code> installs a kernel security fix requiring a host reboot</div>
+          <div class="scenario-desc">Both <code>access-tor1-connector-a</code> and <code>access-tor1-connector-b</code> receive the same Ubuntu security patch on the same night.</div>
+          <div class="scenario-controls">
+            <label>Control That Still Holds
+              <select data-expected="staggered" data-hint="Staggered reboot and cron.d schedules keep one connector active while its peer restarts.">
+                <option value="">-- Choose Control --</option>
+                <option value="sshd_host">cloud-init sshd hardening + opt-in inet cah_host</option>
+                <option value="key_pin">cah-apt-key-check pinned GPG verification</option>
+                <option value="tag_vpc">Narrow VPC tag firewalls + stateless rebuild</option>
+                <option value="staggered">Staggered reboot &amp; cron.d windows (04h / 05h)</option>
+              </select>
+            </label>
+            <label>Remaining Blast Radius
+              <select data-expected="single_drop" data-hint="Only one connector drops during its window; the other keeps ZTNA access alive.">
+                <option value="">-- Choose Blast Radius --</option>
+                <option value="scan_noise">Public sshd exposure (no password login possible)</option>
+                <option value="boot_halt">Boot halts cleanly; zero untrusted packages installed</option>
+                <option value="egress_token">Metadata token theft + C2 over allowed outbound ports</option>
+                <option value="single_drop">One connector reboots while the second serves traffic</option>
+              </select>
+            </label>
+            <label>Recovery / Design Action
+              <select data-expected="keep_stagger" data-hint="Avoid cron.weekly because it triggers on both hosts at once; keep staggered cron.d entries.">
+                <option value="">-- Choose Action --</option>
+                <option value="restore_fw">Restore zero-inbound firewall via OpenTofu + verify externally</option>
+                <option value="verify_vendor">Inspect vendor key rotation notice before updating pin</option>
+                <option value="rebuild_rotate">Rebuild stateless droplet via OpenTofu + rotate tokens</option>
+                <option value="keep_stagger">Keep separate cron.d times (never shared cron.weekly)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Test your recall before checking <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Reference Sheet 0001</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does <code>Clouds-Against-Humanity</code> harden SSH, sysctls, and automatic patching inside <code>cloud-init</code> rather than running Ansible over SSH after boot?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Ansible runs natively over standard SSH on Ubuntu 24.04; the choice here is about stateless immutability and avoiding pre-hardening SSH paths.">Ansible cannot execute YAML playbooks against Ubuntu 24.04 cloud images without root keys.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DigitalOcean cloud firewalls remain active alongside cloud-init; cloud-init complements firewalls rather than replacing them.">Cloud-init automatically replaces DigitalOcean cloud firewalls with kernel iptables rules.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Cloud-init templates are plain user-data rendered by OpenTofu; they do not bypass Spacelift or OPA plan policy gates.">Cloud-init bypasses Spacelift policy reviews so emergency SSH changes deploy immediately.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Putting hardening in cloud-init locks down the host before any human can connect, keeps config in PR-reviewed IaC, and makes rebuilt droplets identical.">Hardening runs before first login, stays in PR-reviewed IaC, and rebuilds identically.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why does CAH write automatic upgrade settings into <code>/etc/apt/apt.conf.d/52cah-unattended-upgrades</code> instead of editing <code>50unattended-upgrades</code> directly?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Ubuntu ships 50unattended-upgrades as the default package configuration file; it is definitely read by unattended-upgrades.">Ubuntu ignores 50unattended-upgrades completely whenever systemd daily timers are active.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="A drop-in file sorting after 50 overrides package defaults cleanly without being overwritten when unattended-upgrades itself is upgraded.">A higher-numbered drop-in survives package upgrades without being overwritten silently.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="The filename prefix controls alphabetical precedence in apt.conf.d, not whether GPG signatures are checked.">Files numbered above 50 disable GPG signature verification for faster daily apt upgrades.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DPkg::Lock::Timeout is configured explicitly to wait for apt locks; file numbering does not grant a separate dpkg lock.">Drop-in files numbered 52 bypass dpkg lock contention with Ubuntu first-boot apt timers.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why does <code>/etc/sysctl.d/99-cah-hardening.conf</code> configure <strong>loose</strong> reverse-path filtering (<code>rp_filter = 2</code>) instead of strict mode (<code>1</code>)?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Droplets have both a public interface and a VPC interface, and strict rp_filter can drop legitimate replies arriving on the second interface.">Dual-interface droplets (public + VPC) can drop valid replies under strict rp_filter.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Strict rp_filter validates source routing on network interfaces; it does not disable sshd key authentication or local PAM checks.">Strict rp_filter disables SSH public-key authentication across all Linux cloud kernels.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Chrony uses standard UDP 123 NTP queries and does not require loose reverse-path filtering to synchronize time.">Chrony NTP synchronization fails unless loose rp_filter allows ICMP route redirection.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="IPv6 is explicitly disabled (ipv6 = false) on CAH droplets; rp_filter=2 is specifically for dual IPv4 interfaces.">Loose rp_filter is mandatory because CAH droplets route primary traffic over IPv6.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Why do CAH's opt-in <code>nftables</code> systemd units (<code>inet cah_host</code> and <code>inet cah_metadata</code>) declare <code>PartOf=nftables.service</code> and <code>ReloadPropagatedFrom=nftables.service</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OpenTofu runs remotely in Spacelift via provider APIs; systemd units on the droplet have no connection to DigitalOcean cloud firewall rules.">They synchronize local nftables chains back to the DigitalOcean cloud firewall API.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Staggered updates are handled by separate cron.d entries (04:30 / 05:30), not by nftables systemd unit directives.">They stagger weekly Twingate Connector restarts across connector-a and connector-b.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Ubuntu's nftables.service runs flush ruleset on restart/reload (including during package upgrades), so binding to it automatically re-applies CAH's tables.">Ubuntu nftables restarts flush the ruleset, so propagating reloads re-applies CAH tables.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Changing sshd port is avoided as security through obscurity; sshd stays on TCP 22 protected by firewalls, ZTNA, and key-only auth.">They move sshd away from TCP 22 automatically whenever nftables detects port scanners.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>6. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How do we test inet cah_host safely before rolling out to both connectors?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>First-Boot Host Hardening:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Droplet-Hardening.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Droplet Hardening</a></li>
+          <li><strong>Bootstrap Template:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/modules/twingate-bootstrap/cloud-init.yaml.tftpl" target="_blank" rel="noopener"><code>modules/twingate-bootstrap/cloud-init.yaml.tftpl</code></a></li>
+          <li><strong>Assume Breach &amp; Blast Radius:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Plan-for-Failure-Blast-Radius-and-Assuming-Breach.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Plan for Failure, Blast Radius, and Assuming Breach</a></li>
+          <li><strong>First Hour &amp; Auto-Patching:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/First-Hour-on-a-New-System-Updates-and-Baseline.md" target="_blank" rel="noopener">First Hour on a New System</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Patch-Management-and-Automatic-Security-Updates.md" target="_blank" rel="noopener">Patch Management and Automatic Security Updates</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0001 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0001 · Host Hardening Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Key first-boot host controls (<code>cloud-init.yaml.tftpl</code>):</p>
+    <pre><code>SSH:      cah-admin only, key-only, root off,
+          sshd -t verified before restart
+Sysctl:   SYN cookies, no redirects, rp_filter=2
+Patching: 52cah-unattended-upgrades (security only)
+          Staggered reboots 04:00 (a) / 05:00 (b)
+Supply:   cah-apt-key-check (pinned GPG, 10x retry)
+nftables: inet cah_host + inet cah_metadata
+          (stage ["a"] first, then ["a","b"])</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Assume Breach Triad:</strong> Contain (what can it reach?) · Detect (how will I know?) · Recover (rebuild + rotate).
+    </p>
+    <p style="margin-top: 1rem;">
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Full Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
