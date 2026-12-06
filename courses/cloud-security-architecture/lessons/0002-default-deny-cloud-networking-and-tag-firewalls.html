@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0002: Default-Deny Cloud Networking &amp; Tag Firewalls</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0002-default-deny-cloud-networking-and-tag-firewalls">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link active" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Lesson 0001 established outbound-only ZTNA. Focus now: <strong>VPC isolation, stateful firewalls, and tag-to-tag rules</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 1 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="../reference/0001-ztna-firewall-hardening-matrix.html"><span>Ref 0001 · Phase 1 Matrix</span><span class="pill">Ready</span></a></li>
+          <li><a class="lesson-item" href="./0001-why-ztna-replaces-bastion-and-vpn.html"><span>0001 · ZTNA vs. VPN</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html"><span>0002 · VPC &amp; Firewalls</span><span class="pill">Active</span></a></li>
+          <li><span class="lesson-item"><span>0003 · Host Hardening</span><span class="pill">Next</span></span></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 1 · Lesson 0002 · Zero-Trust Network &amp; Host Hardening</p>
+        <h1>Default-Deny Cloud Networking and Tag Firewalls</h1>
+        <p class="lead">
+          A frequent first reaction to <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a> is:
+          <em>"Why do the Twingate Connector droplets still have public IPv4 addresses?"</em>
+          The answer separates <strong>address assignment</strong> from <strong>network reachability</strong>: a public IP does not make a host reachable when a tag-attached, default-deny cloud firewall binds before first boot.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            In <a href="../MISSION.md">MISSION.md</a>, you are building default-deny cloud networks under a strict <code>$0</code> local lab constraint while learning the real economics of cloud architecture.
+            Understanding why DigitalOcean droplets keep public IPs behind tag-attached firewalls—and how VPC isolation differs from stateful firewall rules—prepares you for OpenTofu stack design in Phase 2.
+          </p>
+        </div>
+
+        <h2>1. Public IP Does Not Equal Public Reachability</h2>
+        <p>
+          Every DigitalOcean droplet receives a public IPv4 address that you cannot detach. The private-only alternative—placing droplets exclusively on private RFC 1918 addresses behind a managed NAT gateway—costs <strong>$40/month per increment</strong> on DigitalOcean (and over $36/month on AWS), exceeding <code>Clouds-Against-Humanity</code>'s entire $30/month budget ceiling.
+        </p>
+        <p>
+          Instead, a cloud stateful firewall with <strong>zero inbound rules from the internet</strong> drops every unsolicited packet before it ever reaches the droplet kernel. Outbound connections initiated by the droplet (such as Twingate Connectors dialing TCP 443) receive return packets automatically because the firewall is <strong>stateful for replies</strong>.
+        </p>
+        <ul>
+          <li><strong>The honest trade-off:</strong> With a private-only subnet, no internet route exists even if someone writes a bad firewall rule. With a public IP, security depends on the firewall staying right—which is why CAH enforces tag-only rules, disables IPv6 (<code>ipv6 = false</code>), tests plans with OPA (<code>plan.rego</code>), and runs external <code>nmap -Pn</code> checks.</li>
+          <li><strong>Attach at creation, never after boot:</strong> Creating a droplet first and attaching a firewall later leaves an unprotected boot race window. In CAH, firewalls already target tags (<code>cah-baseline-tor1</code>, <code>cah-connector-tor1</code>) and OpenTofu declares <code>depends_on</code> so outbound rules exist before <code>cloud-init</code> installs a single package.</li>
+        </ul>
+
+        <h2>2. Three Distinct Layers: VPC vs. Stateful Firewalls vs. Tag Exceptions</h2>
+        <p>
+          Cloud networking bugs happen when engineers conflate routing boundaries with packet filters. Keep these three mechanisms distinct (and compare them in <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Reference Sheet 0001</a>):
+        </p>
+        <ol>
+          <li>
+            <strong>VPC Private Addressing (<code>10.78.0.0/24</code> in <code>tor1</code>):</strong> Gives droplets private addresses in a regional network chosen not to overlap your homelab CIDR. A VPC is <em>not</em> a free pass for east-west traffic: DigitalOcean cloud firewalls still filter droplet-to-droplet packets inside the VPC.
+          </li>
+          <li>
+            <strong>Layered Stateful Cloud Firewalls:</strong> DigitalOcean merges all firewalls attached to a droplet. Allow rules add up, explicit deny rules take precedence, and anything unmatched is dropped. CAH layers two allow-only firewalls:
+            <code>cah-baseline-tor1</code> (<strong>zero inbound rules</strong>; 5 narrow outbound rules: TCP 443/80/53, UDP 53/123) plus <code>cah-connector-tor1</code> (adds outbound TCP 30000–31000 and UDP any for Twingate P2P).
+          </li>
+          <li>
+            <strong>Tag-to-Tag Exceptions (Not Static IPs):</strong> Inside <code>stacks/10-access</code>, inter-connector SSH uses <code>source_tags</code> and <code>destination_tags</code> (<code>cah-connector-tor1</code>), never hardcoded IPs. Tags survive droplet rebuilds during token rotation and cannot be accidentally widened to <code>0.0.0.0/0</code> by a CIDR typo. (On AWS, the equivalent pattern is referencing a peer Security Group ID attached to each ENI.)
+          </li>
+        </ol>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 310" width="100%" height="auto" role="img" aria-label="Layered Tag-Attached Cloud Firewalls inside VPC 10.78.0.0/24" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <rect x="10" y="14" width="210" height="282" rx="10" fill="var(--svg-card)" stroke="var(--bad)" />
+          <text x="26" y="42" font-size="13" font-weight="700" fill="var(--bad)">Public Internet</text>
+          <text x="26" y="64" font-size="11.5" fill="var(--ink-muted)">Unsolicited TCP 22 / 443</text>
+          <text x="26" y="82" font-size="11.5" fill="var(--ink-muted)">Scanners &amp; bots</text>
+          <line x1="26" y1="102" x2="202" y2="102" stroke="var(--border)" />
+          <text x="26" y="126" font-size="11.5" font-weight="700" fill="var(--ink)">State Table Check:</text>
+          <text x="26" y="146" font-size="11.5" fill="var(--bad)">• New inbound → DROPPED</text>
+          <text x="26" y="166" font-size="11.5" fill="var(--ok)">• Reply to allowed</text>
+          <text x="36" y="182" font-size="11.5" fill="var(--ok)">outbound → ALLOWED</text>
+          <text x="26" y="216" font-size="11" fill="var(--ink-muted)">Public IPv4 exists, yet</text>
+          <text x="26" y="232" font-size="11" fill="var(--ink-muted)">nmap -Pn sees 100% filtered.</text>
+          <text x="26" y="256" font-size="11" fill="var(--ink-muted)">IPv6 disabled (ipv6 = false)</text>
+          <text x="26" y="272" font-size="11" fill="var(--ink-muted)">+ ::/0 covered in egress.</text>
+
+          <path d="M 220 96 L 262 96" stroke="var(--bad)" stroke-width="2" stroke-dasharray="4 3" />
+          <text x="228" y="88" font-size="11" font-weight="700" fill="var(--bad)">DROP</text>
+
+          <rect x="266" y="14" width="644" height="282" rx="10" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" />
+          <text x="284" y="40" font-size="12.5" font-weight="700" fill="var(--accent-ink)">DIGITALOCEAN VPC · 10.78.0.0/24 (tor1) — Cloud Firewalls Filter East-West Too</text>
+
+          <rect x="284" y="58" width="290" height="106" rx="8" fill="var(--svg-card)" stroke="var(--accent)" />
+          <text x="300" y="80" font-size="12.5" font-weight="700" fill="var(--ink)">access-tor1-connector-a</text>
+          <text x="300" y="99" font-size="11" fill="var(--accent-ink)">Tags: cah-baseline-tor1, cah-connector-tor1</text>
+          <text x="300" y="118" font-size="11" fill="var(--ink-muted)">• Baseline: 0 inbound | egress 443,80,53,123</text>
+          <text x="300" y="135" font-size="11" fill="var(--ink-muted)">• Connector: egress 30000-31000, UDP any,</text>
+          <text x="300" y="151" font-size="11" fill="var(--ok)">  egress TCP 22 → tag cah-connector-tor1</text>
+
+          <rect x="606" y="58" width="286" height="106" rx="8" fill="var(--svg-card)" stroke="var(--accent)" />
+          <text x="622" y="80" font-size="12.5" font-weight="700" fill="var(--ink)">access-tor1-connector-b</text>
+          <text x="622" y="99" font-size="11" fill="var(--accent-ink)">Tags: cah-baseline-tor1, cah-connector-tor1</text>
+          <text x="622" y="118" font-size="11" fill="var(--ink-muted)">• Baseline: 0 inbound | egress 443,80,53,123</text>
+          <text x="622" y="135" font-size="11" fill="var(--ok)">• Connector: inbound TCP 22 ← tag</text>
+          <text x="622" y="151" font-size="11" fill="var(--ok)">  cah-connector-tor1 (never 0.0.0.0/0)</text>
+
+          <path d="M 574 112 L 602 112" stroke="var(--ok)" stroke-width="2" marker-end="url(#arrow-ok)" />
+          <text x="577" y="102" font-size="10" font-weight="700" fill="var(--ok)">22</text>
+
+          <rect x="284" y="184" width="608" height="94" rx="8" fill="var(--svg-store)" stroke="var(--amber)" />
+          <text x="300" y="208" font-size="12.5" font-weight="700" fill="#ecd078">East-West Stateful Rule (Real CAH Build Lesson)</text>
+          <text x="300" y="229" font-size="11.5" fill="#f3f4f6">1. Stateful replies need NO extra rule once a connection is permitted.</text>
+          <text x="300" y="248" font-size="11.5" fill="#f3f4f6">2. A NEW east-west connection inside 10.78.0.0/24 requires BOTH:</text>
+          <text x="314" y="266" font-size="11.5" fill="#9ca3af">Sender outbound rule (to dest tag) + Receiver inbound rule (from source tag).</text>
+
+          <defs>
+            <marker id="arrow-ok" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L0,6 L6,3 z" fill="#34d399" />
+            </marker>
+          </defs>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Tag-attached firewalls bind at creation and filter both public ingress and VPC-internal east-west flows.
+        </div>
+      </div>
+
+      <div class="prose">
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0002-pred-eastwest">
+          <div class="callout-title">Prediction Lab · The Missing Half of East-West SSH</div>
+          <div class="prediction-meta">
+            <span>$0 Mental Simulation</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            During the original <code>Clouds-Against-Humanity</code> build, <code>access-tor1-connector-b</code> had an inbound firewall rule allowing TCP 22 from tag <code>cah-connector-tor1</code>, and both droplets sat in the same VPC (<code>10.78.0.0/24</code>).
+            However, the connector firewall did <strong>not</strong> yet have an outbound TCP 22 rule to tag <code>cah-connector-tor1</code>. Predict what happened when <code>connector-a</code> ran <code>timeout 5 bash -c '&lt;/dev/tcp/&lt;connector-b-ip&gt;/22'</code>.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict whether TCP 22 connected or timed out, and explain why..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p style="margin-bottom: 0;">
+              <strong>Timed out (dropped on egress at <code>connector-a</code>).</strong> Even inside the same VPC, DigitalOcean cloud firewalls restrict new outbound connections to explicitly allowed ports. Stateful tracking only covers <em>replies</em> to an already-allowed connection. Adding the matching outbound TCP 22 rule to destination tag <code>cah-connector-tor1</code> resolved the timeout cleanly.
+            </p>
+          </div>
+        </div>
+
+        <h2>3. Practice 1: Packet-Disposition Decision Simulator</h2>
+        <p>
+          Evaluate each packet against the layered CAH firewalls (<code>cah-baseline-tor1</code> + <code>cah-connector-tor1</code>) and predict the <strong>Packet Disposition</strong>, <strong>Deciding Control</strong>, and <strong>Architectural Reason</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Packet-Disposition Decision Simulator</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Evaluate Packets</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Zero public inbound rules exist on either firewall, and depends_on + tag attachment ensure the firewall is active before first boot completes.">
+          <div class="scenario-title">Packet A: Internet scanner sends SYN to connector public IPv4 on TCP 22 during second 3 of first boot</div>
+          <div class="scenario-desc">Source: <code>198.51.100.42</code> (internet) → Destination: <code>connector-a</code> public IP, port TCP 22, tags <code>cah-baseline-tor1</code> + <code>cah-connector-tor1</code> already attached at creation.</div>
+          <div class="scenario-controls">
+            <label>Packet Disposition
+              <select data-expected="drop" data-hint="No inbound rule permits internet traffic to TCP 22—not even during first boot.">
+                <option value="">-- Choose Disposition --</option>
+                <option value="allow">Allow</option>
+                <option value="drop">Drop (Silent Filtered)</option>
+              </select>
+            </label>
+            <label>Deciding Control
+              <select data-expected="default_deny" data-hint="Both baseline and connector firewalls omit internet inbound rules, so unmatched packets hit implicit default-deny.">
+                <option value="">-- Choose Control --</option>
+                <option value="default_deny">Tag-attached default-deny inbound</option>
+                <option value="stateful_reply">Stateful connection-table reply</option>
+                <option value="tag_pair">Matching tag-to-tag egress + ingress</option>
+                <option value="egress_block">Missing sender outbound port rule</option>
+              </select>
+            </label>
+            <label>Architectural Reason
+              <select data-expected="zero_window" data-hint="Attaching firewalls by tag at creation eliminates the unprotected first-boot window.">
+                <option value="">-- Choose Reason --</option>
+                <option value="zero_window">Tags bind at creation with zero boot race window</option>
+                <option value="reply_state">Return packets match an established outbound flow</option>
+                <option value="both_sides">VPC east-west requires sender egress + receiver ingress</option>
+                <option value="baseline_only">Baseline tag omits connector-specific outbound ports</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Because the connector initiated outbound TCP 443 under the baseline egress rule, the stateful cloud firewall automatically permits return TLS packets.">
+          <div class="scenario-title">Packet B: Twingate controller sends TLS reply packet back to connector public IPv4</div>
+          <div class="scenario-desc">Source: Twingate controller (TCP 443) → Destination: <code>connector-a</code> ephemeral source port, replying to an outbound TLS handshake initiated by <code>connector-a</code>.</div>
+          <div class="scenario-controls">
+            <label>Packet Disposition
+              <select data-expected="allow" data-hint="Stateful cloud firewalls automatically permit replies to allowed outbound connections.">
+                <option value="">-- Choose Disposition --</option>
+                <option value="allow">Allow</option>
+                <option value="drop">Drop (Silent Filtered)</option>
+              </select>
+            </label>
+            <label>Deciding Control
+              <select data-expected="stateful_reply" data-hint="No inbound rule is needed; the stateful firewall tracks the outbound TCP 443 flow.">
+                <option value="">-- Choose Control --</option>
+                <option value="default_deny">Tag-attached default-deny inbound</option>
+                <option value="stateful_reply">Stateful connection-table reply</option>
+                <option value="tag_pair">Matching tag-to-tag egress + ingress</option>
+                <option value="egress_block">Missing sender outbound port rule</option>
+              </select>
+            </label>
+            <label>Architectural Reason
+              <select data-expected="reply_state" data-hint="Stateful tracking lets return traffic through without opening any unsolicited inbound port.">
+                <option value="">-- Choose Reason --</option>
+                <option value="zero_window">Tags bind at creation with zero boot race window</option>
+                <option value="reply_state">Return packets match an established outbound flow</option>
+                <option value="both_sides">VPC east-west requires sender egress + receiver ingress</option>
+                <option value="baseline_only">Baseline tag omits connector-specific outbound ports</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Inter-connector SSH succeeds inside 10.78.0.0/24 because connector-a has outbound TCP 22 to tag cah-connector-tor1 and connector-b has inbound TCP 22 from tag cah-connector-tor1.">
+          <div class="scenario-title">Packet C: <code>connector-a</code> opens TCP 22 to <code>connector-b</code> private VPC IP (<code>10.78.0.14</code>)</div>
+          <div class="scenario-desc">Source: <code>connector-a</code> (tags: <code>cah-baseline-tor1</code>, <code>cah-connector-tor1</code>) → Destination: <code>connector-b</code> (same two tags), port TCP 22.</div>
+          <div class="scenario-controls">
+            <label>Packet Disposition
+              <select data-expected="allow" data-hint="Both the outbound rule on connector-a and the inbound rule on connector-b match tag cah-connector-tor1 on TCP 22.">
+                <option value="">-- Choose Disposition --</option>
+                <option value="allow">Allow</option>
+                <option value="drop">Drop (Silent Filtered)</option>
+              </select>
+            </label>
+            <label>Deciding Control
+              <select data-expected="tag_pair" data-hint="Layered connector firewall provides both sender outbound and receiver inbound tag-to-tag rules.">
+                <option value="">-- Choose Control --</option>
+                <option value="default_deny">Tag-attached default-deny inbound</option>
+                <option value="stateful_reply">Stateful connection-table reply</option>
+                <option value="tag_pair">Matching tag-to-tag egress + ingress</option>
+                <option value="egress_block">Missing sender outbound port rule</option>
+              </select>
+            </label>
+            <label>Architectural Reason
+              <select data-expected="both_sides" data-hint="East-west VPC traffic is filtered on both ends, so matching tag rules on sender and receiver permit it cleanly.">
+                <option value="">-- Choose Reason --</option>
+                <option value="zero_window">Tags bind at creation with zero boot race window</option>
+                <option value="reply_state">Return packets match an established outbound flow</option>
+                <option value="both_sides">VPC east-west requires sender egress + receiver ingress</option>
+                <option value="baseline_only">Baseline tag omits connector-specific outbound ports</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="A Stage 3 workload carrying only cah-baseline-tor1 lacks the connector firewall's outbound UDP-any and TCP 30000-31000 rules, limiting egress blast radius.">
+          <div class="scenario-title">Packet D: Future workload droplet (tag <code>cah-baseline-tor1</code> only) tries outbound UDP port 41641 to internet</div>
+          <div class="scenario-desc">Source: workload droplet inside <code>10.78.0.0/24</code> (does NOT carry <code>cah-connector-tor1</code>) → Destination: external IP, UDP 41641.</div>
+          <div class="scenario-controls">
+            <label>Packet Disposition
+              <select data-expected="drop" data-hint="Baseline egress permits only TCP 443/80/53 and UDP 53/123; arbitrary outbound UDP is dropped.">
+                <option value="">-- Choose Disposition --</option>
+                <option value="allow">Allow</option>
+                <option value="drop">Drop (Silent Filtered)</option>
+              </select>
+            </label>
+            <label>Deciding Control
+              <select data-expected="egress_block" data-hint="No outbound rule on cah-baseline-tor1 allows UDP 41641.">
+                <option value="">-- Choose Control --</option>
+                <option value="default_deny">Tag-attached default-deny inbound</option>
+                <option value="stateful_reply">Stateful connection-table reply</option>
+                <option value="tag_pair">Matching tag-to-tag egress + ingress</option>
+                <option value="egress_block">Missing sender outbound port rule</option>
+              </select>
+            </label>
+            <label>Architectural Reason
+              <select data-expected="baseline_only" data-hint="The weaker 'UDP any' rule is scoped strictly to cah-connector-tor1 so general workloads never inherit it.">
+                <option value="">-- Choose Reason --</option>
+                <option value="zero_window">Tags bind at creation with zero boot race window</option>
+                <option value="reply_state">Return packets match an established outbound flow</option>
+                <option value="both_sides">VPC east-west requires sender egress + receiver ingress</option>
+                <option value="baseline_only">Baseline tag omits connector-specific outbound ports</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>4. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Test your recall before consulting <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Reference Sheet 0001</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does <code>Clouds-Against-Humanity</code> keep public IPv4 addresses on DigitalOcean droplets instead of placing them behind a managed NAT gateway?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Twingate Connectors work cleanly behind NAT gateways because they dial outbound; the constraint here is budget, not protocol incompatibility.">Twingate Connectors refuse to establish outbound TLS sessions through managed cloud NAT.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DigitalOcean provides VPC private networking (10.78.0.0/24) and managed NAT gateways, though NAT costs $40/month per increment.">DigitalOcean VPC networks lack private RFC 1918 routing tables for regional cloud hosts.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="A DigitalOcean NAT gateway costs $40/month—exceeding the $30/month ceiling—while a zero-inbound firewall yields the same unreachable edge.">A NAT gateway exceeds the $30 ceiling, while a zero-inbound firewall blocks all ingress.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Cloud firewalls filter traffic by tag and port regardless of whether a NAT gateway is present; they do not require public IPs to operate.">Cloud firewalls only enforce tag rules when every droplet owns a dedicated public route.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why does CAH reference <code>source_tags</code> and <code>destination_tags</code> (<code>cah-connector-tor1</code>) instead of private IP addresses for inter-connector SSH?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Tags persist across droplet rebuilds (such as token rotation) and make it impossible to accidentally open 0.0.0.0/0 via a CIDR typo.">Tags survive droplet rebuilds and prevent accidental 0.0.0.0/0 exposure from CIDR typos.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DigitalOcean firewalls accept both CIDR blocks and tags; tags are chosen for operational resilience and safety, not provider limitations.">DigitalOcean cloud firewalls reject private RFC 1918 CIDR prefixes inside inbound rules.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Tag rules still require matching sender outbound and receiver inbound rules inside the VPC; they do not disable egress filtering.">Tag rules automatically bypass outbound firewall evaluation for all east-west VPC flows.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Tags are cloud control-plane metadata for firewall attachment; they do not encrypt payloads on the wire (SSH and Twingate handle encryption).">Tag attachment enables kernel-level IPsec encryption between every droplet in the region.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. What real security trade-off do you accept when relying on a public IP plus zero-inbound firewall instead of a private-only subnet behind NAT?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Stateful cloud firewalls drop unsolicited packets before they reach the droplet, so external nmap -Pn scans see all ports filtered.">External port scanners can enumerate every running daemon banner before firewall checks.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Outbound TLS and DNS connections receive replies automatically because the cloud firewall is stateful for return traffic.">Droplets lose stateful return traffic and require manual inbound rules for every reply.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OpenTofu manages tag-attached firewalls declaratively and attaches them at creation via depends_on with zero boot race window.">OpenTofu cannot bind tag firewalls until after cloud-init finishes installing packages.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Because a public route exists, a mistaken 0.0.0.0/0 rule immediately exposes the host—so CAH backs the firewall with OPA plan policies and external checks.">A mistaken 0.0.0.0/0 rule immediately exposes the host, requiring ongoing policy checks.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. How does DigitalOcean combine rules when a droplet carries both <code>cah-baseline-tor1</code> and <code>cah-connector-tor1</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Allow rules are unioned across attached firewalls, not replaced by whichever firewall was created first.">Only the first attached firewall applies; additional tag firewalls are silently ignored.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Allow rules add up across attached firewalls, explicit deny rules take precedence if present, and any packet matching no rule is denied.">Allow rules add up across firewalls, explicit denies win, and unmatched traffic drops.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="The intersection of rules would drop all connector-specific ports (like TCP 30000-31000) that are absent from the baseline firewall.">Only rules duplicated identically in both firewalls are permitted; unique rules drop.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Both firewalls are evaluated for internet and VPC-internal traffic; neither firewall is ignored inside 10.78.0.0/24.">Baseline rules govern public internet flows while connector rules govern private VPCs.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How does AWS Security Group self-referencing compare with DigitalOcean tags?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Cloud Firewalls &amp; Tag Layering:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DigitalOcean-Network-and-Firewalls.md" target="_blank" rel="noopener">Clouds-Against-Humanity — DigitalOcean Network and Firewalls</a></li>
+          <li><strong>Public IP vs. NAT Economics:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Why-Not-Private-Droplets-Yet.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Why Not Private Droplets Yet</a></li>
+          <li><strong>Networking Foundations:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Networking-Basics-for-This-Project.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Networking Basics for This Project</a></li>
+          <li><strong>AWS Comparison:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Provider-AWS-The-Same-Four-Pieces.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Provider AWS: The Same Four Pieces</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0001 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0001 · Firewall Quick Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Layered allow-only firewalls in <code>10.78.0.0/24</code> (<code>tor1</code>):</p>
+    <pre><code>cah-baseline-tor1:
+  Inbound:  NONE (0 rules)
+  Outbound: TCP 443, 80, 53 | UDP 53, 123
+
+cah-connector-tor1 (adds):
+  Inbound:  TCP 22 ← tag cah-connector-tor1
+  Outbound: TCP 30000-31000, UDP any,
+            TCP 22 → tag cah-connector-tor1</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Verify externally:</strong> <code>nmap -Pn -p 22,80,443 &lt;public-ip&gt;</code> → all <code>filtered</code>.
+    </p>
+    <p style="margin-top: 1rem;">
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Full Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
