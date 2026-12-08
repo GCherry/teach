@@ -862,6 +862,33 @@ tr:last-child td {
 }
 
 @media print {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-alt: #f4f5f7;
+    --code-bg: #f6f7f9;
+    --ink: #000000;
+    --ink-muted: #333333;
+    --border: #666666;
+    --accent: #333333;
+    --accent-ink: #000000;
+    --accent-soft: #f0f0f0;
+    --amber: #5a3a00;
+    --amber-soft: #faf5e8;
+    --ok: #14532d;
+    --ok-soft: #eef8f1;
+    --bad: #7f1d1d;
+    --bad-soft: #fdf2f2;
+    --svg-lane-1: #f4f6f8;
+    --svg-lane-1-stroke: #555555;
+    --svg-lane-2: #faf6eb;
+    --svg-lane-2-stroke: #666666;
+    --svg-card: #ffffff;
+    --svg-store: #f4f5f7;
+  }
+
   html, body {
     font-size: 9.5pt;
     line-height: 1.45;

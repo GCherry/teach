@@ -147,14 +147,15 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
 
 ## Wave 2: Phase 2 — Security-as-Code, Secrets & CI Gates (`#9`–`#13`) <!-- serial -->
 
-**Triggered by:** Planned (blocked by `#8`) — Dec 5, 2026 03:10:00 PM PST
+**Triggered by:** Engineering (Coordinator run) — Dec 7, 2026 06:47:51 PM PST
 
 ### Phase 2: Reference Sheet 0002 & Lessons 0004–0007
 
-Status: Not Started <!-- Not Started | In Progress | Complete | Abandoned -->
-**Triggered by:** Planned — Dec 5, 2026 03:10:00 PM PST
+Status: In Progress <!-- Not Started | In Progress | Complete | Abandoned -->
+**Triggered by:** Engineering (Coordinator run) — Dec 7, 2026 06:47:51 PM PST
+**Owned files (`#9`):** `courses/cloud-security-architecture/reference/0002-iac-policy-secrets-pipeline.html`, `courses/cloud-security-architecture/assets/style.css`, `courses/cloud-security-architecture/RESOURCES.md`, `courses/cloud-security-architecture/reference/0001-ztna-firewall-hardening-matrix.html`, `courses/cloud-security-architecture/lessons/{0001-why-ztna-replaces-bastion-and-vpn,0002-default-deny-cloud-networking-and-tag-firewalls,0003-first-boot-host-hardening-and-blast-radius}.html`, `plans/cloud-security-architecture.md`
 
-- [ ] [`#9`](https://github.com/GCherry/teach/issues/9) Author printable **Reference Sheet 0002** (IaC, Policy & Secrets Pipeline Reference).
+- [x] [`#9`](https://github.com/GCherry/teach/issues/9) Author printable **Reference Sheet 0002** (`reference/0002-iac-policy-secrets-pipeline.html`) (IaC, Policy & Secrets Pipeline Reference).
 - [ ] [`#10`](https://github.com/GCherry/teach/issues/10) Author **Lesson 0004** (OpenTofu Layered Stacks, State & Drift).
 - [ ] [`#11`](https://github.com/GCherry/teach/issues/11) Author **Lesson 0005** (Spacelift, OPA Policies & No-Local-Apply).
 - [ ] [`#12`](https://github.com/GCherry/teach/issues/12) Author **Lesson 0006** (Doppler Secrets & Zero-Credential Repos).
@@ -162,11 +163,15 @@ Status: Not Started <!-- Not Started | In Progress | Complete | Abandoned -->
 
 #### Verification Plan
 
-- Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each sub-issue; verify all local `$0` lab commands match verified `Clouds-Against-Humanity` scripts and OPA policies.
+- **Ref 0002 (`#9`) — Complete:**
+  - `python3 bin/build-teach-site.py --out dist` → `exit code 0` (`Built Teach portal with 3 course(s) into dist`). Verified `dist/index.html` (`3 Lesson(s) · 2 Reference(s)`), `0` `&amp;amp;` double-escaping, and `0` broken local links across `index.html` (`14/14`), `Ref 0001` (`14/14`), `Ref 0002` (`15/15` local, `29` total), `Lesson 0001` (`17/17`), `Lesson 0002` (`19/19`), and `Lesson 0003` (`21/21`). Removed `dist/` afterward.
+  - `python3 -m unittest discover -s tests -v` → `exit code 0` (`Ran 2 tests in 0.031s`, `OK`), confirming raw Markdown sources untouched.
+  - Glossary `_Avoid_` prose audit (`rg -n -i` across `0002-iac-policy-secrets-pipeline.html` and `RESOURCES.md`) → `0` prose violations (only CSS classes `page-wide`/`page-footer`, `POST-MERGE`, and Rego keyword `<code>track</code>`).
+- Run `python3 bin/build-teach-site.py --out dist` and `python3 -m unittest discover -s tests -v` after each remaining sub-issue (`#10`–`#13`); verify all local `$0` lab commands match verified `Clouds-Against-Humanity` scripts and OPA policies.
 
 #### Phase Summary
 
-_(write when phase completes)_
+- **Ref 0002 (`#9`) Complete** on `feature/cloud-security-architecture-ref-0002`: authored printable **Reference Sheet 0002** (`courses/cloud-security-architecture/reference/0002-iac-policy-secrets-pipeline.html`) in **1A Atelier** style (`Dark` + `Light` modes, Reference Drawer, print-ready inline SVG control-plane diagram showing the zero-credential-leakage PR → CI → Spacelift → Doppler → Cloud trust boundary, layered OpenTofu stack matrix `00-foundation` through `50-edge` + `stacks/aws/{00,10}`, before-merge vs. before-apply CI/OPA/cost-gate lookup table, Doppler `doppler-env.sh` 5-step contract, 90-day rotation cadence, and local `$0` verification commands); added high-contrast light-ink `@media print` SVG CSS variables in `assets/style.css`; recorded verified primary-source citations in `RESOURCES.md`; and updated shared top-bar navigation and Reference Drawer links across `Ref 0001` and `Lessons 0001–0003`. Unblocks `#10` (**Lesson 0004**).
 
 ## Wave 3: Phase 3 — Threat Modeling & Attack Surface (`#14`–`#17`) <!-- serial -->
 
