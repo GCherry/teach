@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0004: OpenTofu Layered Stacks, State &amp; Drift</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0004-opentofu-layered-stacks-state-and-drift">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link active" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Phase 1 locked in ZTNA, tag firewalls, and host hardening. Focus now: <strong>layered OpenTofu stacks, plan-diff auditing, state sensitivity, and drift recovery</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 2 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="../reference/0002-iac-policy-secrets-pipeline.html"><span>Ref 0002 · IaC &amp; Policy Matrix</span><span class="pill">Ready</span></a></li>
+          <li><a class="lesson-item current" href="./0004-opentofu-layered-stacks-state-and-drift.html"><span>0004 · Stacks, State &amp; Drift</span><span class="pill">Active</span></a></li>
+          <li><a class="lesson-item" href="./0003-first-boot-host-hardening-and-blast-radius.html"><span>0003 · Host Hardening (Prev)</span><span class="pill">Done</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 2 · Lesson 0004 · Security-as-Code, Secrets &amp; CI Gates</p>
+        <h1>OpenTofu Layered Stacks, State, and Drift</h1>
+        <p class="lead">
+          Phase 1 built zero-inbound networking and hardened droplets. Phase 2 asks how you evolve that infrastructure safely without a single bad apply wiping out your VPC.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a>,
+          infrastructure is split into <strong>layered OpenTofu stacks</strong> with isolated state, scoped credentials, and strict plan-review gates.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            In <a href="../MISSION.md">MISSION.md</a>, Phase 2 turns infrastructure into reviewable, policy-gated code.
+            Before you write OPA policies in Lesson 0005 or wire Doppler in Lesson 0006, you need to understand <strong>why stacks are split</strong>, <strong>how to audit a <code>tofu plan</code> diff as a security reviewer</strong>, and <strong>how state and drift behave under failure</strong>.
+          </p>
+        </div>
+
+        <h2>1. Why Layered Stacks Beat a Single IaC Monolith</h2>
+        <p>
+          Putting your VPC, Twingate connectors, telemetry servers, workloads, and internet-facing edge into one giant OpenTofu root creates three unnecessary hazards: every change holds every cloud credential, every plan mixes unrelated resources, and one syntax mistake or state corruption threatens the entire network foundation.
+        </p>
+        <ul>
+          <li><strong>Blast-radius isolation per state file:</strong> Each layer owns its own isolated state. An edit inside <code>stacks/10-access</code> cannot plan a VPC modification because the VPC does not exist in <code>10-access</code> state.</li>
+          <li><strong>Least-privilege credential scoping:</strong> <code>stacks/00-foundation</code> receives only <code>DIGITALOCEAN_TOKEN</code> (zero Twingate credentials). Only <code>stacks/10-access</code> holds both DigitalOcean and Twingate API tokens, and parallel AWS stacks (<code>stacks/aws/{00,10}</code>) use a separate credential context.</li>
+          <li><strong>Narrow output contracts (no <code>terraform_remote_state</code>):</strong> Downstream stacks never read the full upstream state file. Spacelift stack dependencies forward only the 4 declared <code>00-foundation</code> outputs (<code>vpc_id</code>, <code>project_id</code>, <code>baseline_tag</code>, <code>region</code>) as <code>TF_VAR_*</code> inputs.</li>
+          <li><strong>Build order, reverse destroy order, and numeric gaps:</strong> Build upward (<code>00</code> → <code>10</code> → <code>20</code>/<code>30</code>/<code>50</code>) and destroy in reverse (<code>10</code> before <code>00</code>). Numbering by tens leaves room to insert new layers without renaming existing stacks.</li>
+        </ul>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 310" width="100%" height="auto" role="img" aria-label="Layered OpenTofu Stack Boundaries, Isolated State, Narrow Output Contracts, and Build vs Destroy Order" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--amber)" />
+            </marker>
+          </defs>
+
+          <!-- Build / Destroy direction header -->
+          <rect x="12" y="10" width="896" height="36" rx="6" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" />
+          <text x="28" y="33" font-size="11.5" font-weight="700" fill="var(--accent-ink)">BUILD ORDER: 00-foundation → 10-access → 20 / 30 / 50</text>
+          <text x="530" y="33" font-size="11.5" font-weight="700" fill="var(--amber)">DESTROY ORDER: 50 / 30 / 20 → 10-access → 00-foundation</text>
+
+          <!-- 00-foundation -->
+          <rect x="12" y="64" width="246" height="162" rx="8" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="26" y="88" font-size="13" font-weight="700" fill="var(--accent-ink)">stacks/00-foundation</text>
+          <text x="26" y="108" font-size="11" fill="var(--ink)">• Core VPC + project + baseline tag</text>
+          <text x="26" y="126" font-size="11" fill="var(--ink)">• Baseline default-deny firewall</text>
+          <text x="26" y="148" font-size="10.5" fill="var(--ok)">Creds: DIGITALOCEAN_TOKEN only</text>
+          <text x="26" y="168" font-size="10.5" fill="var(--ink-muted)">State: isolated remote state #00</text>
+          <rect x="26" y="182" width="218" height="30" rx="5" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" />
+          <text x="36" y="201" font-size="10" fill="var(--ink)">Outputs: vpc_id, project_id, tag, region</text>
+
+          <!-- Arrow 00 -> 10 -->
+          <line x1="258" y1="145" x2="318" y2="145" stroke="var(--accent-ink)" stroke-width="2" marker-end="url(#arrow-gold)" />
+          <text x="288" y="135" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--accent-ink)">TF_VAR_*</text>
+          <text x="288" y="161" text-anchor="middle" font-size="9" fill="var(--ink-muted)">4 outputs only</text>
+
+          <!-- 10-access -->
+          <rect x="322" y="64" width="248" height="162" rx="8" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.5" />
+          <text x="336" y="88" font-size="13" font-weight="700" fill="var(--accent-ink)">stacks/10-access</text>
+          <text x="336" y="108" font-size="11" fill="var(--ink)">• Twingate remote network &amp; groups</text>
+          <text x="336" y="126" font-size="11" fill="var(--ink)">• 2 staggered connectors + firewall</text>
+          <text x="336" y="148" font-size="10.5" fill="var(--amber)">Creds: DO + TWINGATE_API_TOKEN</text>
+          <text x="336" y="168" font-size="10.5" fill="var(--ink-muted)">State: isolated remote state #10</text>
+          <rect x="336" y="182" width="220" height="30" rx="5" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" />
+          <text x="346" y="201" font-size="10" fill="var(--ink)">Cannot read or modify 00-foundation</text>
+
+          <!-- Arrows 10 -> 20 / 30 / 50 -->
+          <line x1="570" y1="100" x2="624" y2="96" stroke="var(--amber)" stroke-width="1.8" marker-end="url(#arrow-amber)" />
+          <line x1="570" y1="145" x2="624" y2="145" stroke="var(--amber)" stroke-width="1.8" marker-end="url(#arrow-amber)" />
+          <line x1="570" y1="190" x2="624" y2="196" stroke="var(--amber)" stroke-width="1.8" marker-end="url(#arrow-amber)" />
+
+          <!-- Downstream stacks -->
+          <rect x="628" y="64" width="280" height="48" rx="7" fill="var(--svg-card)" stroke="var(--border)" />
+          <text x="642" y="85" font-size="11.8" font-weight="700" fill="var(--ink)">stacks/20-telemetry</text>
+          <text x="642" y="102" font-size="10" fill="var(--ink-muted)">Flag-gated telemetry &amp; scrape allowlists</text>
+
+          <rect x="628" y="121" width="280" height="48" rx="7" fill="var(--svg-card)" stroke="var(--border)" />
+          <text x="642" y="142" font-size="11.8" font-weight="700" fill="var(--ink)">stacks/30-workloads</text>
+          <text x="642" y="159" font-size="10" fill="var(--ink-muted)">Hardened Docker host (workload_enabled=false)</text>
+
+          <rect x="628" y="178" width="280" height="48" rx="7" fill="var(--svg-card)" stroke="var(--border)" />
+          <text x="642" y="199" font-size="11.8" font-weight="700" fill="var(--ink)">stacks/50-edge</text>
+          <text x="642" y="216" font-size="10" fill="var(--ink-muted)">DMZ VPC &amp; firewall (zero droplets in edge net)</text>
+
+          <!-- Bottom security invariant bar -->
+          <rect x="12" y="244" width="896" height="54" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" />
+          <text x="28" y="267" font-size="11.8" font-weight="700" fill="var(--ok)">State &amp; Secret Invariant</text>
+          <text x="28" y="286" font-size="11" fill="var(--ink)">Remote state locks serialize writes, state holds plaintext resource attributes (including tokens), and saved plans refuse stale applies.</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Each stack owns an isolated state file and narrow credential scope; outputs flow strictly one way as <code>TF_VAR_*</code> inputs rather than shared <code>terraform_remote_state</code> reads.
+        </div>
+      </div>
+
+      <div class="prose">
+        <h2>2. Reading <code>tofu plan</code> as a Security Reviewer</h2>
+        <p>
+          In a pipeline with <code>autodeploy: false</code>, a human sees a finished plan and chooses <strong>Confirm</strong> or <strong>Discard</strong>. Treat every plan diff like a code review on live production state:
+        </p>
+        <ul>
+          <li><strong>Know the four action markers:</strong> <code>+</code> creates a resource, <code>~</code> updates in place, <code>-</code> destroys, and <code>-/+</code> destroys and recreates (look for <code># forces replacement</code>). An unexpected <code>1 to destroy</code> on a connector, firewall, or VPC is a stop-and-read signal.</li>
+          <li><strong>Apply the 4-Question Discard Rule:</strong> (1) Does every resource address in the plan match the merged pull request? (2) Are there unexpected destroys or <code>-/+</code> replacements? (3) Does it touch a protected identity object such as Twingate? (4) Is the plan still fresh against current state?</li>
+          <li><strong>Why CI applies a saved plan (<code>tofu plan -out=plan.tfplan</code>):</strong> Applying the exact saved plan guarantees <em>what was reviewed is what executes</em>, allows automated inspection via <code>tofu show -json plan.tfplan</code>, and refuses execution if state moved on (<code>Saved plan is stale</code>). Because saved plans can contain sensitive attributes in cleartext unless plan encryption is enabled, never commit plan files or expose them in public artifacts.</li>
+        </ul>
+
+        <h2>3. State Locking, Sensitivity, Drift, and Non-Destructive Recovery</h2>
+        <p>
+          OpenTofu state is the map between resource addresses in code and real object IDs in the cloud. Understanding how that map breaks prevents the four classic IaC disasters:
+        </p>
+        <ul>
+          <li><strong>Remote locking &amp; secret sensitivity:</strong> Remote backends lock state before every write so concurrent runs cannot corrupt it. Crucially, state stores <em>all</em> resource attributes—including generated Twingate connector tokens or initial database passwords. Marking an input <code>sensitive = true</code> hides it from terminal output, <strong>not</strong> from the state file itself—so restrict state read access and never commit <code>terraform.tfstate</code>.</li>
+          <li><strong>Drift detection &amp; the three responses:</strong> Before planning, OpenTofu refreshes state against live cloud APIs. Scheduled drift checks run <code>tofu plan -detailed-exitcode</code>, which exits <code>0</code> (clean), <code>1</code> (error), or <code>2</code> (drift detected). When drift appears, choose deliberately: <strong>Revert</strong> (normal <code>tofu apply</code> to enforce code), <strong>Accept</strong> (open a PR matching a valid incident fix, or inspect via <code>tofu plan -refresh-only</code>), or <strong>Neither yet</strong> (unknown manual edit → discard, capture the plan, and investigate).</li>
+          <li><strong>Refactor state in PRs, not shell history:</strong> Prefer declarative blocks over ad-hoc CLI commands: <code>moved</code> renames or relocates a resource without recreating it, <code>import</code> adopts an unmanaged cloud object, and <code>removed</code> with <code>lifecycle { destroy = false }</code> forgets an object without deleting it. Pair these with <code>for_each</code> (instead of <code>count</code>) to eliminate index-shift replacements, use <code>prevent_destroy = true</code> on critical objects, and reserve <code>-target</code> strictly for emergencies.</li>
+        </ul>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0004-pred-rename-shift">
+          <div class="callout-title">Prediction Lab · Resource Rename &amp; <code>count</code> Index Shift</div>
+          <div class="prediction-meta">
+            <span>$0 Mental Simulation</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            Suppose a refactor PR makes two changes: (1) it renames <code>digitalocean_droplet.connector</code> to <code>digitalocean_droplet.ztna_connector</code> with identical arguments and no <code>moved</code> block, and (2) it deletes the first element from a 3-item list feeding a <code>count</code> resource block.
+            Predict what <code>tofu plan</code> proposes for each change, and how you prevent both destructive diffs in a PR.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict (1) the rename plan diff, (2) the count list diff, and (3) the safe declarative fixes..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. Rename without <code>moved</code>:</strong> OpenTofu treats the resource address as identity, so the plan proposes <code>1 to add, 0 to change, 1 to destroy</code>—tearing down the live connector and creating a new one. Adding a <code>moved { from = ... to = ... }</code> block updates the state address cleanly with zero cloud disruption.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>2. Removing element 0 from <code>count</code>:</strong> Every subsequent item shifts down an index (<code>[1]→[0]</code>, <code>[2]→[1]</code>), forcing replacements on untouched resources. Keying collections by stable map keys with <code>for_each</code> removes only the deleted entry.
+            </p>
+          </div>
+        </div>
+
+        <h2>4. Practice 1: Plan-Diff Reviewer Drill</h2>
+        <p>
+          Inspect each mocked <code>tofu plan</code> excerpt below as the human reviewer on a Spacelift tracked run. Classify the <strong>Diff Pattern</strong>, <strong>Security / Operational Signal</strong>, and <strong>Safe Reviewer Verdict</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Plan-Diff Reviewer Drill (4 Plans)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Verdicts</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="An in-place (~) firewall update matching the merged PR with zero destroys and zero public inbound exposure is safe to confirm.">
+          <div class="scenario-title">Plan A: PR adds a scoped egress rule for NTP (UDP 123) on <code>stacks/00-foundation</code></div>
+          <pre><code>  # digitalocean_firewall.baseline will be updated in-place
+  ~ resource "digitalocean_firewall" "baseline" {
+        id   = "fw-9f2a1c"
+      + outbound_rule {
+          protocol              = "udp"
+          port_range            = "123"
+          destination_addresses = ["0.0.0.0/0"]
+        }
+    }
+Plan: 0 to add, 1 to change, 0 to destroy.</code></pre>
+          <div class="scenario-controls">
+            <label>Diff Pattern
+              <select data-expected="in_place" data-hint="The ~ prefix and 0 to destroy indicate an in-place update matching the PR.">
+                <option value="">-- Choose Pattern --</option>
+                <option value="in_place">In-place update (~) matching the merged PR</option>
+                <option value="force_replace">Force-new replacement (-/+) from rename</option>
+                <option value="oob_drift">Out-of-band console drift caught on refresh</option>
+                <option value="stale_plan">Stale saved plan rejected on serial mismatch</option>
+              </select>
+            </label>
+            <label>Security / Ops Signal
+              <select data-expected="expected_scoped" data-hint="Zero destroys, zero inbound exposure, and resource address matches the PR.">
+                <option value="">-- Choose Signal --</option>
+                <option value="expected_scoped">Scoped change matches PR with zero destroys</option>
+                <option value="hidden_teardown">Unexpected live connector teardown on refactor</option>
+                <option value="unknown_inbound">Unexplained public TCP 22 rule outside IaC</option>
+                <option value="state_advanced">Remote state changed after plan was saved</option>
+              </select>
+            </label>
+            <label>Safe Reviewer Verdict
+              <select data-expected="confirm_apply" data-hint="All four discard checks pass, so confirming the apply is appropriate.">
+                <option value="">-- Choose Verdict --</option>
+                <option value="confirm_apply">Confirm apply after verifying address and scope</option>
+                <option value="discard_moved">Discard run and add a moved block in a new PR</option>
+                <option value="discard_investigate">Discard run, save output, and investigate actor</option>
+                <option value="discard_replan">Discard stale file and generate a fresh plan</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Renaming a resource without a moved block triggers a destructive -/+ replacement; discard the run and add a declarative moved block in a follow-up PR.">
+          <div class="scenario-title">Plan B: "Clean up resource names" refactor PR on <code>stacks/10-access</code></div>
+          <pre><code>  # digitalocean_droplet.connector_a will be destroyed
+  - resource "digitalocean_droplet" "connector_a" { ... }
+
+  # digitalocean_droplet.ztna_connector_a will be created
+  + resource "digitalocean_droplet" "ztna_connector_a" { ... }
+
+Plan: 1 to add, 0 to change, 1 to destroy.</code></pre>
+          <div class="scenario-controls">
+            <label>Diff Pattern
+              <select data-expected="force_replace" data-hint="Address rename without a moved block shows a destroy (-) plus create (+).">
+                <option value="">-- Choose Pattern --</option>
+                <option value="in_place">In-place update (~) matching the merged PR</option>
+                <option value="force_replace">Force-new replacement (-/+) from rename</option>
+                <option value="oob_drift">Out-of-band console drift caught on refresh</option>
+                <option value="stale_plan">Stale saved plan rejected on serial mismatch</option>
+              </select>
+            </label>
+            <label>Security / Ops Signal
+              <select data-expected="hidden_teardown" data-hint="A naming refactor should never destroy and recreate a live connector droplet.">
+                <option value="">-- Choose Signal --</option>
+                <option value="expected_scoped">Scoped change matches PR with zero destroys</option>
+                <option value="hidden_teardown">Unexpected live connector teardown on refactor</option>
+                <option value="unknown_inbound">Unexplained public TCP 22 rule outside IaC</option>
+                <option value="state_advanced">Remote state changed after plan was saved</option>
+              </select>
+            </label>
+            <label>Safe Reviewer Verdict
+              <select data-expected="discard_moved" data-hint="Discard this plan and add a moved block in Git so state updates without downtime.">
+                <option value="">-- Choose Verdict --</option>
+                <option value="confirm_apply">Confirm apply after verifying address and scope</option>
+                <option value="discard_moved">Discard run and add a moved block in a new PR</option>
+                <option value="discard_investigate">Discard run, save output, and investigate actor</option>
+                <option value="discard_replan">Discard stale file and generate a fresh plan</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="An unexplained public TCP 22 rule added outside OpenTofu is a potential compromise or unauthorized change—capture the plan, discard before blindly overwriting evidence, and investigate who opened it.">
+          <div class="scenario-title">Plan C: Scheduled drift check (<code>tofu plan -detailed-exitcode</code> exits <code>2</code>) on <code>stacks/10-access</code></div>
+          <pre><code>  # digitalocean_firewall.connector has changed outside of OpenTofu
+  ~ resource "digitalocean_firewall" "connector" {
+      - inbound_rule {
+          protocol         = "tcp"
+          port_range       = "22"
+          source_addresses = ["0.0.0.0/0"]
+        }
+    }
+Plan: 0 to add, 1 to change, 0 to destroy.</code></pre>
+          <div class="scenario-controls">
+            <label>Diff Pattern
+              <select data-expected="oob_drift" data-hint="Refresh found an inbound TCP 22 rule added directly in the cloud console.">
+                <option value="">-- Choose Pattern --</option>
+                <option value="in_place">In-place update (~) matching the merged PR</option>
+                <option value="force_replace">Force-new replacement (-/+) from rename</option>
+                <option value="oob_drift">Out-of-band console drift caught on refresh</option>
+                <option value="stale_plan">Stale saved plan rejected on serial mismatch</option>
+              </select>
+            </label>
+            <label>Security / Ops Signal
+              <select data-expected="unknown_inbound" data-hint="Someone opened public SSH outside IaC—unknown actor means do not ignore it.">
+                <option value="">-- Choose Signal --</option>
+                <option value="expected_scoped">Scoped change matches PR with zero destroys</option>
+                <option value="hidden_teardown">Unexpected live connector teardown on refactor</option>
+                <option value="unknown_inbound">Unexplained public TCP 22 rule outside IaC</option>
+                <option value="state_advanced">Remote state changed after plan was saved</option>
+              </select>
+            </label>
+            <label>Safe Reviewer Verdict
+              <select data-expected="discard_investigate" data-hint="Capture the diff and investigate who opened TCP 22 before reverting and rotating if needed.">
+                <option value="">-- Choose Verdict --</option>
+                <option value="confirm_apply">Confirm apply after verifying address and scope</option>
+                <option value="discard_moved">Discard run and add a moved block in a new PR</option>
+                <option value="discard_investigate">Discard run, save output, and investigate actor</option>
+                <option value="discard_replan">Discard stale file and generate a fresh plan</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="OpenTofu protects you when remote state advances between plan and apply; discard the stale plan file and re-run plan against current state.">
+          <div class="scenario-title">Plan D: Applying a saved plan file after another PR merged into <code>stacks/10-access</code></div>
+          <pre><code>$ tofu apply saved.tfplan
+Error: Saved plan is stale
+
+The given plan file can no longer be applied because the state was
+changed by another operation after the plan was created.</code></pre>
+          <div class="scenario-controls">
+            <label>Diff Pattern
+              <select data-expected="stale_plan" data-hint="The state serial advanced after saved.tfplan was generated.">
+                <option value="">-- Choose Pattern --</option>
+                <option value="in_place">In-place update (~) matching the merged PR</option>
+                <option value="force_replace">Force-new replacement (-/+) from rename</option>
+                <option value="oob_drift">Out-of-band console drift caught on refresh</option>
+                <option value="stale_plan">Stale saved plan rejected on serial mismatch</option>
+              </select>
+            </label>
+            <label>Security / Ops Signal
+              <select data-expected="state_advanced" data-hint="Another apply modified remote state, invalidating the reviewed plan.">
+                <option value="">-- Choose Signal --</option>
+                <option value="expected_scoped">Scoped change matches PR with zero destroys</option>
+                <option value="hidden_teardown">Unexpected live connector teardown on refactor</option>
+                <option value="unknown_inbound">Unexplained public TCP 22 rule outside IaC</option>
+                <option value="state_advanced">Remote state changed after plan was saved</option>
+              </select>
+            </label>
+            <label>Safe Reviewer Verdict
+              <select data-expected="discard_replan" data-hint="Discard the stale plan and re-plan against the latest state before reviewing again.">
+                <option value="">-- Choose Verdict --</option>
+                <option value="confirm_apply">Confirm apply after verifying address and scope</option>
+                <option value="discard_moved">Discard run and add a moved block in a new PR</option>
+                <option value="discard_investigate">Discard run, save output, and investigate actor</option>
+                <option value="discard_replan">Discard stale file and generate a fresh plan</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Test your recall before checking <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does <code>Clouds-Against-Humanity</code> pass values from <code>stacks/00-foundation</code> into <code>stacks/10-access</code> via Spacelift stack dependencies (<code>TF_VAR_*</code>) instead of <code>terraform_remote_state</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OpenTofu fully supports terraform_remote_state; CAH avoids it deliberately to preserve least-privilege state boundaries.">OpenTofu deprecated terraform_remote_state across all layered DigitalOcean stacks.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="State locking still runs per stack in the backend regardless of whether outputs are read via stack dependencies or remote state.">Spacelift disables remote state locking whenever terraform_remote_state is enabled.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Forwarding only the 4 declared outputs as TF_VAR_* prevents downstream stacks from reading the full upstream state file.">Forwarding only declared outputs stops downstream stacks from reading full state.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Mocked tofu test runs inject synthetic variable values directly without needing Spacelift stack dependencies at all.">Local mocked tofu test suites require TF_VAR_* stack dependencies to run offline.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why is marking a variable or output <code>sensitive = true</code> insufficient on its own to protect Twingate connector tokens in OpenTofu?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="sensitive = true redacts terminal plan/apply output, but OpenTofu still records all resource attributes in the state file.">State files still store raw attribute values; sensitive only masks CLI display output.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OpenTofu redacts values marked sensitive = true in plan and apply CLI output unless explicitly revealed via state inspection.">OpenTofu ignores sensitive = true whenever resources run inside Spacelift containers.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Marking a variable sensitive does not disable remote locking or alter provider authentication behavior.">Setting sensitive = true disables remote state locking during concurrent apply runs.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DigitalOcean cloud-init user_data is still provisioned normally; the gap is state and metadata storage, not syntax rejection.">Providers reject sensitive variables inside cloud-init templates during tofu validate.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why does a scheduled drift-detection job run <code>tofu plan -detailed-exitcode</code> instead of a plain <code>tofu plan</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="tofu plan is read-only and never modifies live cloud resources; applying changes always requires an explicit tofu apply.">The flag automatically reverts unauthorized console edits during the scheduled scan.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Detailed exit codes control the process status code only; they do not disable provider refresh against cloud APIs.">The flag skips provider API refresh calls so scheduled drift runs stay zero-cost.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="State encryption is configured separately in the OpenTofu terraform block; -detailed-exitcode does not encrypt plans.">The flag encrypts the generated plan file so CI can upload it as a public artifact.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Plain tofu plan exits 0 whether or not drift exists; -detailed-exitcode returns 2 on pending changes so CI can alert cleanly.">Plain plan exits 0 on drift, while -detailed-exitcode returns 2 to trigger alerts.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Why should a team add a declarative <code>moved</code> block in a pull request instead of running <code>tofu state mv</code> manually when renaming a resource?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="tofu state mv still exists in OpenTofu for emergency fixes; the advantage of moved blocks is reviewability and auditability.">OpenTofu removed tofu state mv completely in favor of Spacelift UI state editing.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="A moved block lives in Git, gets previewed in tofu plan, and passes PR review rather than hiding in one person's shell history.">A moved block is previewed in plan and reviewed in Git instead of shell history.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="moved blocks remap state addresses without modifying cloud objects; they do not rotate or re-issue provider API credentials.">A moved block automatically rotates Twingate tokens whenever a droplet is renamed.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="moved blocks work only within the same state file; moving across separate stacks requires import and removed blocks.">A moved block transfers live cloud resources directly between two separate stacks.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>6. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How do import and removed blocks work together when moving a resource between two stacks?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Layered Stacks &amp; Boundaries:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/OpenTofu-Stacks-and-Modules.md" target="_blank" rel="noopener">Clouds-Against-Humanity — OpenTofu Stacks and Architecture</a></li>
+          <li><strong>Plans, State, Drift &amp; Recovery:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Plans-State-Drift-and-Recovery.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Plans, State, Drift, and Recovery</a></li>
+          <li><strong>Build &amp; Destroy Per-Service Stacks:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Build-and-Destroy-Stack-Per-Service.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Build and Destroy a Stack Per Service</a></li>
+          <li><strong>Phase 2 Quick Lookup:</strong> <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002 — IaC, Policy &amp; Secrets Pipeline Reference</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0002 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0002 · Stacks &amp; Plan Audit Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Quick audit checklist for OpenTofu plans, state, and drift:</p>
+    <pre><code>Stacks:   00-foundation → 10-access → 20/30/50
+          Destroy strictly in reverse (10 before 00)
+          Pass 4 outputs via TF_VAR_* (no remote_state)
+Symbols:  + add · ~ in-place · - destroy · -/+ replace
+Discard:  1) Address matches PR? 2) No surprise destroy?
+          3) Identity/Twingate safe? 4) Plan still fresh?
+Drift:    tofu plan -detailed-exitcode (2 = drift)
+          Revert (apply) | Accept (PR) | Unknown (investigate)
+Refactor: moved (rename) · import (adopt) · removed (forget)</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>State Secret Rule:</strong> <code>sensitive = true</code> hides CLI output only; remote state still stores raw values and must be access-controlled.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Full Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
