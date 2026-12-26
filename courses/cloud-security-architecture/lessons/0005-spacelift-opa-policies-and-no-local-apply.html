@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0005: Spacelift, OPA Policies &amp; No-Local-Apply</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0005-spacelift-opa-policies-and-no-local-apply">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link active" href="./0005-spacelift-opa-policies-and-no-local-apply.html">Lesson 0005</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Lesson 0004 covered layered OpenTofu stacks, state, and drift. Focus now: <strong>no-local-apply discipline, secretless PR validation, OPA <code>push.rego</code> / <code>plan.rego</code> gates, and human confirmation</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 2 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="../reference/0002-iac-policy-secrets-pipeline.html"><span>Ref 0002 · IaC &amp; Policy Matrix</span><span class="pill">Ready</span></a></li>
+          <li><a class="lesson-item" href="./0004-opentofu-layered-stacks-state-and-drift.html"><span>0004 · Stacks, State &amp; Drift</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0005-spacelift-opa-policies-and-no-local-apply.html"><span>0005 · Spacelift &amp; OPA Gates</span><span class="pill">Active</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 2 · Lesson 0005 · Security-as-Code, Secrets &amp; CI Gates</p>
+        <h1>Spacelift, OPA Policies, and No-Local-Apply</h1>
+        <p class="lead">
+          Splitting OpenTofu into layered stacks limits what one mistake can destroy—but if laptops or pull-request runners still hold write-scoped cloud credentials, anyone can bypass review and mutate production directly.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a>,
+          <strong>Spacelift</strong> separates untrusted pre-merge checks from credentialed execution, while <strong>OPA Rego policies</strong> (<code>push.rego</code> and <code>plan.rego</code>) guard both when runs start and what plans can pass.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            In <a href="../MISSION.md">MISSION.md</a>, Phase 2 moves infrastructure safety out of personal discipline and into verifiable automation.
+            Pair this unit with <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002</a> so you can predict which control stops an unsafe PR, plan, or replacement before Lesson 0006 introduces Doppler secret injection.
+          </p>
+        </div>
+
+        <h2>1. Why No-Local-Apply and Why Not GitHub Actions Apply</h2>
+        <p>
+          Many starter guides teach running <code>tofu apply</code> straight from a laptop or inside a GitHub Actions workflow. Both choices place privileged cloud credentials too close to untrusted code and skipped reviews:
+        </p>
+        <ul>
+          <li><strong>Laptop apply anti-pattern:</strong> Long-lived write tokens sit on developer machines, local runs bypass branch protection and required PR reviews, and unrecorded edits live only in one engineer's shell history.</li>
+          <li><strong>GitHub Actions apply anti-pattern:</strong> Putting a write-scoped cloud token in CI means every workflow in the repository—including future ones—is one misconfiguration away from leaking it. You also have to run and secure a separate state bucket, and pausing mid-workflow for a human plan review is clumsy.</li>
+          <li><strong>Spacelift separation of duties:</strong> GitHub Actions declares <code>permissions: {}</code> at workflow top and runs strictly zero-credential checks: mocked <code>tofu test</code>, <code>opa fmt</code>/<code>check</code>/<code>test</code>, <code>scripts/ci_cost_gate.sh</code>, <code>pytest</code>, <code>identifier_check.py</code>, and CodeQL/Semgrep/Gitleaks. A single required check—<code>CI green</code> with <code>if: always()</code>—fails if any job is skipped or cancelled.</li>
+          <li><strong>Isolated tracked runs with human approval:</strong> Only Spacelift holds remote state and talks to cloud APIs. Every tracked run on <code>main</code> runs <code>tofu plan</code>, stops because <code>autodeploy</code> is off, and waits for a human to verify three facts—<strong>verb</strong> (<code>update in-place</code> vs. <code>replace</code>/<code>destroy</code>), <strong>count</strong>, and <strong>diff matches PR</strong>—before pressing <strong>Confirm</strong>. Confirmation launches a fresh apply container, so <code>before_apply</code> re-fetches the exact same named secret list from Doppler (enforced by test parity with <code>before_init</code>).</li>
+        </ul>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 330" width="100%" height="auto" role="img" aria-label="Control-plane trust boundary separating zero-credential GitHub Actions PR checks from tracked Spacelift runs gated by push.rego, plan.rego, and human confirmation" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok)" />
+            </marker>
+          </defs>
+
+          <!-- Zone A: Pre-Merge -->
+          <rect x="12" y="10" width="896" height="116" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="26" y="30" font-size="11" font-weight="700" letter-spacing="0.05em" fill="var(--accent-ink)">ZONE A · PRE-MERGE (PR / FORK BRANCH + GITHUB ACTIONS) — ZERO CLOUD CREDENTIALS</text>
+
+          <rect x="24" y="42" width="160" height="72" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="36" y="61" font-size="11.5" font-weight="700" fill="var(--ink)">1. PR / Fork Branch</text>
+          <text x="36" y="77" font-size="9.8" fill="var(--ink-muted)">Untrusted HCL &amp; hooks</text>
+          <text x="36" y="91" font-size="9.8" fill="var(--ink-muted)">No laptop apply</text>
+          <text x="36" y="105" font-size="9.3" font-weight="700" fill="var(--bad)">push.rego: no propose/fork</text>
+
+          <rect x="216" y="42" width="234" height="72" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="228" y="61" font-size="11.5" font-weight="700" fill="var(--ink)">2. GitHub Actions (Zero Creds)</text>
+          <text x="228" y="77" font-size="9.8" fill="var(--ink-muted)">permissions: {} · mocked tofu test</text>
+          <text x="228" y="91" font-size="9.8" fill="var(--ink-muted)">opa fmt/check/test · cost gate</text>
+          <text x="228" y="105" font-size="9.3" fill="var(--amber)">pytest · identifier · Gitleaks/CodeQL</text>
+
+          <rect x="482" y="42" width="166" height="72" rx="6" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.3" />
+          <text x="494" y="61" font-size="11.5" font-weight="700" fill="var(--ok)">3. CI green Gate</text>
+          <text x="494" y="77" font-size="9.8" fill="var(--ink-muted)">Single required check</text>
+          <text x="494" y="91" font-size="9.8" fill="var(--ink-muted)">if: always()</text>
+          <text x="494" y="105" font-size="9.3" fill="var(--ink-muted)">skipped/cancelled = FAIL</text>
+
+          <rect x="680" y="42" width="216" height="72" rx="6" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.3" />
+          <text x="692" y="61" font-size="11.5" font-weight="700" fill="var(--accent-ink)">4. Protected main Merge</text>
+          <text x="692" y="77" font-size="9.8" fill="var(--ink-muted)">One writer + branch protection</text>
+          <text x="692" y="91" font-size="9.8" fill="var(--ink-muted)">Human diff review completed</text>
+          <text x="692" y="105" font-size="9.3" font-weight="600" fill="var(--ink-muted)">docs-only merge → ignore</text>
+
+          <line x1="184" y1="78" x2="213" y2="78" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="450" y1="78" x2="479" y2="78" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#arrow-ok)" />
+          <line x1="648" y1="78" x2="677" y2="78" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+
+          <!-- Trust Boundary -->
+          <line x1="16" y1="148" x2="904" y2="148" stroke="var(--bad)" stroke-width="1.4" stroke-dasharray="6 4" />
+          <rect x="210" y="137" width="440" height="22" rx="4" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.1" />
+          <text x="430" y="152" text-anchor="middle" font-size="9.8" font-weight="700" fill="var(--bad)">TRUST BOUNDARY · ONLY TRACKED RUNS ON main RECEIVE DOPPLER SECRETS</text>
+
+          <!-- Connector from Merge to Zone B -->
+          <path d="M 788 114 L 788 168 L 120 168 L 120 176" fill="none" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+
+          <!-- Zone B: After Merge Spacelift -->
+          <rect x="12" y="178" width="896" height="142" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+          <text x="26" y="198" font-size="11" font-weight="700" letter-spacing="0.05em" fill="var(--accent-ink)">ZONE B · AFTER MERGE ON main (SPACELIFT TRACKED RUN + OPA GATES + HUMAN APPROVAL)</text>
+
+          <rect x="24" y="210" width="192" height="76" rx="6" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.2" />
+          <text x="36" y="229" font-size="11.4" font-weight="700" fill="var(--accent-ink)">5. push.rego (track)</text>
+          <text x="36" y="245" font-size="9.6" fill="var(--ink-muted)">push.branch == stack.branch</text>
+          <text x="36" y="259" font-size="9.6" fill="var(--ink-muted)">not is_tag &amp;&amp; affected_files</text>
+          <text x="36" y="273" font-size="9.2" fill="var(--ok)">stack root or shared_prefixes</text>
+
+          <rect x="244" y="210" width="196" height="76" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="256" y="229" font-size="11.4" font-weight="700" fill="var(--ink)">6. before_init + plan</text>
+          <text x="256" y="245" font-size="9.6" fill="var(--ink-muted)">doppler-env.sh named fetch</text>
+          <text x="256" y="259" font-size="9.6" fill="var(--ink-muted)">SHA-256 CLI · ::add-mask</text>
+          <text x="256" y="273" font-size="9.2" fill="var(--ink-muted)">tofu plan against remote state</text>
+
+          <rect x="468" y="210" width="200" height="76" rx="6" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.2" />
+          <text x="480" y="229" font-size="11.4" font-weight="700" fill="var(--bad)">7. plan.rego (deny)</text>
+          <text x="480" y="245" font-size="9.6" fill="var(--ink-muted)">non-tag ingress · egress &lt;= /8</text>
+          <text x="480" y="259" font-size="9.6" fill="var(--ink-muted)">unknown-until-apply · IPv6</text>
+          <text x="480" y="273" font-size="9.2" fill="var(--ink-muted)">core destroy · autodeploy==true</text>
+
+          <rect x="696" y="210" width="200" height="76" rx="6" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.3" />
+          <text x="708" y="229" font-size="11.4" font-weight="700" fill="var(--ok)">8. Confirm → Apply</text>
+          <text x="708" y="245" font-size="9.6" fill="var(--ink-muted)">autodeploy: false (human read)</text>
+          <text x="708" y="259" font-size="9.6" fill="var(--ink-muted)">Check verb, count, PR match</text>
+          <text x="708" y="273" font-size="9.2" fill="var(--amber)">Confirm: before_apply re-fetch</text>
+
+          <line x1="216" y1="248" x2="241" y2="248" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="440" y1="248" x2="465" y2="248" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="668" y1="248" x2="693" y2="248" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#arrow-ok)" />
+
+          <text x="26" y="306" font-size="9.8" fill="var(--ink-muted)">Fresh apply container invariant: before_init and before_apply load the identical named Doppler list (verified by pytest parity checks).</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: GitHub Actions tests mocked providers with zero credentials; <code>push.rego</code> decides when Spacelift starts a tracked run on <code>main</code>, <code>plan.rego</code> evaluates the saved plan JSON before approval, and human confirmation gates the fresh apply container.
+        </div>
+      </div>
+
+      <div class="prose">
+        <h2>2. OPA <code>push.rego</code>: Why PR Plans Run Secretless (and Never Start)</h2>
+        <p>
+          In a public repository, a Spacelift <em>proposed run</em> (a plan triggered by a pull request) executes code straight from that PR. Provider blocks and data sources can execute arbitrary lookups, and both <code>.spacelift/config.yml</code> and <code>scripts/spacelift/doppler-env.sh</code> are read from the branch being run. Giving a PR run any cloud or Doppler token hands an attacker a direct exfiltration path (threat <strong>T3</strong>).
+        </p>
+        <p>
+          Instead of running secretless PR plans that can only fail at the provider and train engineers to ignore red checks, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/.spacelift/policies/push.rego" target="_blank" rel="noopener"><code>.spacelift/policies/push.rego</code></a> suppresses proposed runs completely and leaves PR verification to mocked <code>tofu test</code> in GitHub Actions:
+        </p>
+        <ul>
+          <li><strong>Exact trigger predicate (<code>track</code>):</strong> Starts a tracked run only when <code>on_tracked_branch</code> (<code>input.push.branch == input.stack.branch</code>), <code>not is_tag</code> (<code>input.push.tag != ""</code> is false), and <code>affected</code> holds.</li>
+          <li><strong>Trailing-slash root &amp; shared prefixes:</strong> <code>affected</code> checks whether any changed file sits inside the stack's <code>project_root</code> (normalized with a trailing <code>/</code> so <code>stacks/10-access</code> never matches <code>stacks/10-access-old/</code>) or starts with <code>shared_prefixes := {"modules/", "scripts/spacelift/", ".spacelift/"}</code>.</li>
+          <li><strong>Unambiguous complement (<code>ignore if not track</code>):</strong> In Spacelift, <code>ignore</code> overrides <code>track</code> if both evaluate true. Defining <code>ignore</code> strictly as <code>not track</code> guarantees every Git event has exactly one outcome.</li>
+          <li><strong>No <code>propose</code> and no <code>allow_fork</code>:</strong> Omitting both rules means neither same-repo PRs nor fork PRs ever launch a Spacelift run.</li>
+          <li><strong>Why <code>input.pull_request</code> is not checked:</strong> A merge into <code>main</code> can arrive carrying <code>input.pull_request</code> metadata. Rejecting events with <code>input.pull_request</code> set would silently prevent real merges from deploying.</li>
+        </ul>
+
+        <div class="callout warn">
+          <div class="callout-title">Real Trust Boundary &amp; Paid-Plan Caveat</div>
+          <ul>
+            <li><strong>The hook script is not the security boundary:</strong> Because <code>doppler-env.sh</code> and <code>.spacelift/config.yml</code> live inside the branch being executed, checking the run type in shell only protects against honest mistakes. Real safety rests on four controls together: <strong>one repository writer</strong>, <strong>protected <code>main</code> requiring <code>CI green</code></strong>, <strong>an attached <code>push.rego</code></strong>, and a <strong>read-only single-config Doppler token</strong>.</li>
+            <li><strong>Paid vs. free Spacelift reality:</strong> <code>push.rego</code> is a paid Spacelift feature and must be pasted into Spacelift manually (it is not auto-loaded from Git). On the free tier, narrow project roots and globs silence docs-only changes, while PRs touching stack or shared files still trigger uncredentialed proposed runs that fail without blocking <code>CI green</code>.</li>
+          </ul>
+        </div>
+
+        <h2>3. OPA <code>plan.rego</code>: Structural Guardrails Before Confirmation</h2>
+        <p>
+          Once a tracked run on <code>main</code> produces a plan, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/.spacelift/policies/plan.rego" target="_blank" rel="noopener"><code>.spacelift/policies/plan.rego</code></a> inspects <code>input.terraform.resource_changes</code> and <code>input.spacelift.stack</code> with <code>deny contains msg</code> rules before human confirmation. You can format, type-check, and unit-test both policies locally at <code>$0</code>:
+        </p>
+        <pre><code>opa fmt --list --fail .spacelift/policies
+opa check --strict .spacelift/policies
+opa test .spacelift/policies -v</code></pre>
+        <p>
+          Every rule in <code>plan.rego</code> fails closed across five guard families:
+        </p>
+        <ul>
+          <li><strong>1. Inbound firewall &amp; AWS ingress guard:</strong> Denies DigitalOcean inbound rules that are world-open (<code>&lt;= /8</code> or unparseable) or non-tag-scoped (addresses, droplet IDs, load balancer UIDs, Kubernetes IDs) and AWS CIDR ingress (only Security Group references pass), unless explicitly matched in <code>inbound_allowlist</code>.</li>
+          <li><strong>2. World-open outbound guard:</strong> Judges "whole internet" by CIDR prefix length (<code>&lt;= /8</code>), catching <code>0.0.0.0/0</code>, <code>::/0</code>, <code>0.0.0.0/00</code>, split halves (<code>0.0.0.0/1</code> + <code>128.0.0.0/1</code>), and <code>/2</code> quarters unless listed in <code>outbound_allowlist</code> (populated today for <code>cah-00-foundation</code>'s 5 defaults and <code>cah-10-access</code>'s Twingate ports). <code>icmp</code> and empty/<code>"all"</code> port ranges to the world are <strong>never</strong> allowlistable.</li>
+          <li><strong>3. Unknown-until-apply guard (no allowlist):</strong> Inspects <code>change.after_unknown</code> for firewall rule lists or address fields (<code>non_tag_sources</code> inbound, <code>destination_addresses</code> outbound). If a rule cannot be checked at plan time, it is denied outright.</li>
+          <li><strong>4. IPv6 closed guard (no allowlist):</strong> Denies <code>ipv6 = true</code> on <code>digitalocean_droplet</code> plus AWS IPv6 flags (<code>assign_generated_ipv6_cidr_block</code>, <code>ipv6_cidr_block</code>, <code>ipv6_ipam_pool_id</code>, <code>assign_ipv6_address_on_creation</code>, <code>ipv6_native</code>, <code>ipv6_address_count &gt; 0</code>, and <code>ipv6_addresses</code>).</li>
+          <li><strong>5. Destroy &amp; autodeploy guards:</strong> Denies delete or replacement of protected core objects (<code>digitalocean_vpc</code>, <code>digitalocean_project</code>, <code>digitalocean_firewall</code>, <code>twingate_remote_network</code>, <code>aws_vpc</code>, <code>aws_security_group</code>, or anything tagged <code>protected</code>) unless listed in <code>destroy_allowlist</code> (or <code>whole_service_teardown_stacks</code> when a plan deletes a firewall together with its droplet). Connector droplets are deliberately unprotected so reviewed rebuilds stay normal. Separately, <code>input.spacelift.stack.autodeploy == true</code> is denied with <strong>no allowlist</strong>.</li>
+        </ul>
+        <p>
+          <strong>Why allowlists are keyed by <code>input.spacelift.stack.id</code> first:</strong> When one shared template in <code>modules/</code> is reused across five stacks, every stack shares the same relative resource address. Keying allowlists by <code>stack.id</code> → resource address (or stack-scoped <code>address_groups</code>)—never by stack labels or plan fields—prevents one service's exception from leaking into other stacks and stops a branch from granting its own exemption. As with <code>push.rego</code>, state the operational status honestly: <code>plan.rego</code> is written and unit-tested in CI, but not yet attached to live Spacelift stacks (same paid-plan caveat).
+        </p>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0005-pred-dual-connector">
+          <div class="callout-title">Prediction Lab · The One-Line <code>cloud-init</code> Edit (Variant C)</div>
+          <div class="prediction-meta">
+            <span>$0 Mental Simulation</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            Based on CAH's <code>Trace-One-Change-End-to-End.md</code> Variant C: an engineer edits <code>MaxAuthTries</code> in <code>modules/twingate-bootstrap/cloud-init.yaml.tftpl</code>, updates the unit tests so <code>CI green</code> passes, and merges to <code>main</code>.
+            Predict (1) what <code>push.rego</code> decides for <code>cah-00-foundation</code> and <code>cah-10-access</code>, (2) whether <code>plan.rego</code> denies the <code>cah-10-access</code> plan replacing both connector droplets, and (3) which gate stops the simultaneous lockout risk first.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict (1) push.rego decisions, (2) plan.rego verdict on both connector droplets, and (3) first gate to stop the lockout..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. <code>push.rego</code> starts tracked runs on both stacks:</strong> <code>modules/</code> is inside <code>shared_prefixes</code>. <code>cah-00-foundation</code> plans no changes, while <code>cah-10-access</code> plans replacing <em>both</em> connector droplets because editing <code>user_data</code> forces droplet replacement.
+            </p>
+            <p>
+              <strong>2. <code>plan.rego</code> allows it:</strong> Connector droplets are deliberately excluded from the destroy guard because replacing a connector is a normal, reviewed event.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>3. Human confirmation catches it first:</strong> With <code>autodeploy</code> off, the reviewer sees two simultaneous <code>replace</code> actions from a "one-line" change, discards the run, and rolls out replacements one connector at a time with Twingate SSH verification between applies.
+            </p>
+          </div>
+        </div>
+
+        <h2>4. Practice 1: Policy-Gate Predictor</h2>
+        <p>
+          For each Git event or planned change below, predict the <strong>Stopping Gate</strong>, the <strong>Triggered Rule / Signal</strong>, and the <strong>Required Action / Outcome</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Policy-Gate Predictor (4 Events)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Predictions</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="push.rego omits both propose and allow_fork, so an unmerged fork PR never starts a Spacelift run next to Doppler secrets; GitHub Actions validates it with mocked providers.">
+          <div class="scenario-title">Event A: Unmerged pull request from an external fork modifies <code>stacks/10-access/main.tf</code> to add a tag rule</div>
+          <div class="scenario-desc">Code comes from an untrusted branch before merge; GitHub Actions checks are queued with <code>permissions: {}</code>.</div>
+          <div class="scenario-controls">
+            <label>Stopping Gate
+              <select data-expected="push_rego_pr" data-hint="Unmerged PR and fork events are filtered before Spacelift starts any run.">
+                <option value="">-- Choose Gate --</option>
+                <option value="push_rego_pr">OPA push.rego before Spacelift run</option>
+                <option value="plan_rego_net">OPA plan.rego outbound prefix rule</option>
+                <option value="plan_rego_core">OPA plan.rego core destroy refusal</option>
+                <option value="human_confirm">Human confirm gate (autodeploy off)</option>
+              </select>
+            </label>
+            <label>Triggered Rule / Signal
+              <select data-expected="no_propose_fork" data-hint="push.rego deliberately omits the two rules that enable PR and fork runs.">
+                <option value="">-- Choose Rule --</option>
+                <option value="no_propose_fork">No propose or allow_fork rule set</option>
+                <option value="wide_prefix_fail">Split /1 matches &lt;= /8 world rule</option>
+                <option value="protected_destroy">VPC replace hits protected denial</option>
+                <option value="unprotected_lockout">Droplets excluded; dual -/+ shown</option>
+              </select>
+            </label>
+            <label>Required Action / Outcome
+              <select data-expected="mock_ci_only" data-hint="Pull requests run mocked tests in GitHub Actions with zero cloud credentials.">
+                <option value="">-- Choose Action --</option>
+                <option value="mock_ci_only">Run mocked CI; skip Spacelift run</option>
+                <option value="narrow_or_allowlist">Narrow CIDR or add allowlist item</option>
+                <option value="fix_or_destroy_entry">Revert diff or add destroy record</option>
+                <option value="discard_and_stage">Discard plan; stage one at a time</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="plan.rego evaluates world-open egress by CIDR prefix length (&lt;= /8), so splitting 0.0.0.0/0 into two /1 halves still triggers deny unless matched in outbound_allowlist.">
+          <div class="scenario-title">Event B: Merged PR on <code>main</code> adds TCP <code>8443</code> outbound rules for <code>0.0.0.0/1</code> and <code>128.0.0.0/1</code> on <code>stacks/10-access</code></div>
+          <div class="scenario-desc">The author avoided writing <code>0.0.0.0/0</code> literally and added no entry to <code>outbound_allowlist</code>.</div>
+          <div class="scenario-controls">
+            <label>Stopping Gate
+              <select data-expected="plan_rego_net" data-hint="The run starts on main, then plan.rego inspects the outbound CIDR prefix lengths.">
+                <option value="">-- Choose Gate --</option>
+                <option value="push_rego_pr">OPA push.rego before Spacelift run</option>
+                <option value="plan_rego_net">OPA plan.rego outbound prefix rule</option>
+                <option value="plan_rego_core">OPA plan.rego core destroy refusal</option>
+                <option value="human_confirm">Human confirm gate (autodeploy off)</option>
+              </select>
+            </label>
+            <label>Triggered Rule / Signal
+              <select data-expected="wide_prefix_fail" data-hint="wide_address checks numeric prefix length &lt;= 8 rather than literal string spelling.">
+                <option value="">-- Choose Rule --</option>
+                <option value="no_propose_fork">No propose or allow_fork rule set</option>
+                <option value="wide_prefix_fail">Split /1 matches &lt;= /8 world rule</option>
+                <option value="protected_destroy">VPC replace hits protected denial</option>
+                <option value="unprotected_lockout">Droplets excluded; dual -/+ shown</option>
+              </select>
+            </label>
+            <label>Required Action / Outcome
+              <select data-expected="narrow_or_allowlist" data-hint="Replace the broad egress range with narrower destinations or an explicit PR-reviewed allowlist item.">
+                <option value="">-- Choose Action --</option>
+                <option value="mock_ci_only">Run mocked CI; skip Spacelift run</option>
+                <option value="narrow_or_allowlist">Narrow CIDR or add allowlist item</option>
+                <option value="fix_or_destroy_entry">Revert diff or add destroy record</option>
+                <option value="discard_and_stage">Discard plan; stage one at a time</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="digitalocean_vpc is a protected core type; plan.rego denies delete or replacement unless stack id plus resource address appears in destroy_allowlist.">
+          <div class="scenario-title">Event C: Merged PR triggers a tracked <code>cah-00-foundation</code> plan proposing <code>-/+</code> replacement of <code>module.vpc.digitalocean_vpc.this</code></div>
+          <div class="scenario-desc"><code>destroy_allowlist</code> in <code>.spacelift/policies/plan.rego</code> is empty.</div>
+          <div class="scenario-controls">
+            <label>Stopping Gate
+              <select data-expected="plan_rego_core" data-hint="plan.rego enforces the destroy guard on core network resources before confirmation.">
+                <option value="">-- Choose Gate --</option>
+                <option value="push_rego_pr">OPA push.rego before Spacelift run</option>
+                <option value="plan_rego_net">OPA plan.rego outbound prefix rule</option>
+                <option value="plan_rego_core">OPA plan.rego core destroy refusal</option>
+                <option value="human_confirm">Human confirm gate (autodeploy off)</option>
+              </select>
+            </label>
+            <label>Triggered Rule / Signal
+              <select data-expected="protected_destroy" data-hint="Core VPC objects are protected; replacement counts as a removal and is denied.">
+                <option value="">-- Choose Rule --</option>
+                <option value="no_propose_fork">No propose or allow_fork rule set</option>
+                <option value="wide_prefix_fail">Split /1 matches &lt;= /8 world rule</option>
+                <option value="protected_destroy">VPC replace hits protected denial</option>
+                <option value="unprotected_lockout">Droplets excluded; dual -/+ shown</option>
+              </select>
+            </label>
+            <label>Required Action / Outcome
+              <select data-expected="fix_or_destroy_entry" data-hint="Eliminate the unintended replacement or add a scoped, temporary destroy_allowlist record in a PR.">
+                <option value="">-- Choose Action --</option>
+                <option value="mock_ci_only">Run mocked CI; skip Spacelift run</option>
+                <option value="narrow_or_allowlist">Narrow CIDR or add allowlist item</option>
+                <option value="fix_or_destroy_entry">Revert diff or add destroy record</option>
+                <option value="discard_and_stage">Discard plan; stage one at a time</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Connector droplets are not protected by plan.rego, so the human confirmation gate is the first barrier catching a dual-connector replacement before lockout.">
+          <div class="scenario-title">Event D: Merged PR edits <code>modules/twingate-bootstrap/cloud-init.yaml.tftpl</code>; <code>cah-10-access</code> plans replacing both connectors at once</div>
+          <div class="scenario-desc"><code>CI green</code> passed after unit tests were updated, and <code>plan.rego</code> returned zero denials.</div>
+          <div class="scenario-controls">
+            <label>Stopping Gate
+              <select data-expected="human_confirm" data-hint="When CI and OPA both pass on a valid droplet rebuild, autodeploy off leaves the decision to a person.">
+                <option value="">-- Choose Gate --</option>
+                <option value="push_rego_pr">OPA push.rego before Spacelift run</option>
+                <option value="plan_rego_net">OPA plan.rego outbound prefix rule</option>
+                <option value="plan_rego_core">OPA plan.rego core destroy refusal</option>
+                <option value="human_confirm">Human confirm gate (autodeploy off)</option>
+              </select>
+            </label>
+            <label>Triggered Rule / Signal
+              <select data-expected="unprotected_lockout" data-hint="Droplets are intentionally omitted from the destroy guard, exposing simultaneous -/+ replacements.">
+                <option value="">-- Choose Rule --</option>
+                <option value="no_propose_fork">No propose or allow_fork rule set</option>
+                <option value="wide_prefix_fail">Split /1 matches &lt;= /8 world rule</option>
+                <option value="protected_destroy">VPC replace hits protected denial</option>
+                <option value="unprotected_lockout">Droplets excluded; dual -/+ shown</option>
+              </select>
+            </label>
+            <label>Required Action / Outcome
+              <select data-expected="discard_and_stage" data-hint="Discard the combined plan and apply replacements one connector at a time with connectivity checks.">
+                <option value="">-- Choose Action --</option>
+                <option value="mock_ci_only">Run mocked CI; skip Spacelift run</option>
+                <option value="narrow_or_allowlist">Narrow CIDR or add allowlist item</option>
+                <option value="fix_or_destroy_entry">Revert diff or add destroy record</option>
+                <option value="discard_and_stage">Discard plan; stage one at a time</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does <code>Clouds-Against-Humanity</code> keep <code>tofu apply</code> inside Spacelift instead of running it from a GitHub Actions workflow?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="GitHub Actions executes OpenTofu fmt, validate, and mocked tofu test on every pull request with zero cloud credentials.">GitHub Actions cannot run OpenTofu binaries or check HCL syntax during pull requests.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Spacelift holds remote state and cloud access separately, keeps write tokens out of CI workflows, and pauses for human plan review.">Running apply in Spacelift removes write tokens from CI and pauses for plan approval.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Remote backends outside Spacelift (such as S3 or GCS) support state locking natively; the trade-off is managing extra credentials.">OpenTofu requires paid Spacelift tiers before remote state locks can serialize writes.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Branch protection keeps required checks intact regardless of cloud role assumptions; isolation and human approval drive the split.">GitHub branch protection clears required checks whenever workflows assume cloud roles.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why does <code>.spacelift/policies/push.rego</code> omit <code>propose</code> while deliberately refusing to ignore every event carrying <code>input.pull_request</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Omitting propose prevents pull request runs completely; Doppler secrets are never cached inside PR builds.">Omitting propose forces Spacelift to cache Doppler secrets inside pull request builds.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Push policies operate independently of autodeploy, and autodeploy stays strictly off for every stack.">Spacelift disables push policies unless every open pull request runs automatic applies.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="State locking runs inside OpenTofu's backend during apply and is unaffected by input.pull_request checks.">Checking pull request inputs causes OpenTofu to bypass remote state locking on merges.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Leaving out propose blocks untrusted PR execution, while merges to main can arrive with input.pull_request populated.">Omitting propose stops untrusted PR runs, while merges to main can carry PR metadata.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why does <code>.spacelift/policies/plan.rego</code> key its allowlists by <code>input.spacelift.stack.id</code> plus resource address rather than stack labels or bare addresses?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Shared HCL templates create identical relative addresses across stacks, and input.spacelift.stack.id comes from Spacelift rather than the PR branch.">Reused templates share addresses across stacks, and branch edits cannot fake stack id.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Rego evaluates arbitrary strings and labels easily; CAH avoids labels because a branch or config should not grant its own exception.">OPA Rego cannot evaluate stack labels or string keys inside OpenTofu plan JSON input.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Local HCL templates always emit full relative addresses inside input.terraform.resource_changes during plan generation.">Spacelift strips resource addresses from plans whenever stacks call local HCL blocks.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="The protected tag triggers the destroy guard and has no effect on reading input.spacelift.stack.id from plan input.">Marking resources protected disables stack id lookup across all DigitalOcean stacks.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Why does <code>Clouds-Against-Humanity</code> warn that <code>scripts/spacelift/doppler-env.sh</code> checking the run type is not a security boundary on its own?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Spacelift exposes run-type and branch environment variables immediately inside before_init before any plan runs.">Shell hooks cannot read Spacelift environment variables until after tofu apply exits.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="doppler-env.sh verifies the pinned CLI binary's SHA-256 checksum on every invocation and aborts on mismatch.">Doppler CLI binaries skip SHA-256 verification whenever invoked during tracked runs.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Because Spacelift loads the hook script and config from the branch being run, an attacker able to trigger a PR run with context could edit them.">The hook lives in the branch being run, so an untrusted PR with context can edit it.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="before_init runs for every tracked run regardless of whether autodeploy is enabled; autodeploy only gates applying after plan.">Spacelift ignores before_init shell hooks whenever autodeploy stays turned off here.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>6. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How would you add a temporary destroy_allowlist entry for a planned VPC migration and remove it cleanly afterward?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Spacelift Pipeline &amp; Paid-Plan Caveat:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Spacelift.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Spacelift</a></li>
+          <li><strong>End-to-End CI/CD Flow:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/From-Commit-to-Pipeline.md" target="_blank" rel="noopener">Clouds-Against-Humanity — From Commit to Pipeline</a></li>
+          <li><strong>Worked PR Trace &amp; Bad Variants:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Trace-One-Change-End-to-End.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Trace One Change End to End</a></li>
+          <li><strong>OPA Rego Policies:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/.spacelift/policies/push.rego" target="_blank" rel="noopener"><code>.spacelift/policies/push.rego</code></a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/.spacelift/policies/plan.rego" target="_blank" rel="noopener"><code>.spacelift/policies/plan.rego</code></a></li>
+          <li><strong>Phase 2 Quick Lookup:</strong> <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002 — IaC, Policy &amp; Secrets Pipeline Reference</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0002 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0002 · Spacelift &amp; OPA Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Quick policy-gate checklist for Spacelift runs and OPA Rego checks:</p>
+    <pre><code>push.rego: track = push.branch==stack.branch &amp; !tag &amp; affected
+           ignore = !track · NO propose · NO allow_fork
+           shared_prefixes: modules/, scripts/spacelift/, .spacelift/
+plan.rego: deny non-tag ingress · egress &lt;= /8 · after_unknown
+           deny IPv6 · core destroy/replace · autodeploy==true
+Allowlist: keyed by stack.id -&gt; address (PR change only)
+Human:     autodeploy: off · check verb, count, PR match
+Local $0:  opa fmt --list --fail .spacelift/policies
+           opa check --strict .spacelift/policies
+           opa test .spacelift/policies -v</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Trust Boundary:</strong> One writer + protected <code>main</code> (<code>CI green</code>) + attached <code>push.rego</code> + read-only single-config Doppler token.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Full Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
