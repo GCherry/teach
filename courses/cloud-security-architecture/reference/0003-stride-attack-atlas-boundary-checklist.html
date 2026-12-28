@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Reference Sheet 0003: STRIDE, MITRE ATT&amp;CK &amp; MITRE ATLAS Boundary Checklist</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body class="no-handback" data-lesson-id="cloud-security-architecture/reference-0003">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="./0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link active" href="./0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Sources &amp; Index</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+        <button class="btn btn-primary no-print" type="button" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-wide prose-wide">
+    <p class="kicker">Reference Sheet 0003 · Phase 3 Printable Threat-Modeling &amp; Trust-Boundary Checklist</p>
+    <h1>STRIDE, MITRE ATT&amp;CK, and MITRE ATLAS Boundary Checklist</h1>
+    <p class="lead">
+      Print-ready synthesis of the four OWASP Threat Dragon v2 models in
+      <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/docs/threat-model" target="_blank" rel="noopener"><code>docs/threat-model/</code></a>
+      (verified against <code>ChiefGyk3D/Clouds-Against-Humanity</code> <code>main</code>).
+      Use across Phase 3 <strong>Lessons</strong> (0008–0010) to audit trust boundaries <code>B1–B8</code>, <code>SB1–SB5</code>, and <code>AB1–AB5</code> under strict <code>Mitigated</code> / <code>Open</code> / <code>UNVERIFIED:</code> evidence rules.
+    </p>
+
+    <h2 id="sec-map">1. Three-Plane Threat-Modeling Map &amp; Evidence Gate</h2>
+    <div class="diagram-box">
+      <svg viewBox="0 0 920 265" role="img" aria-label="Three-plane threat-modeling map linking B1-B8 infrastructure boundaries, SB1-SB5 telemetry boundaries, and AB1-AB5 AI-tooling boundaries through the Mitigated, Open, and UNVERIFIED evidence gate" style="width: 100%; height: auto; display: block; font-family: var(--font-sans);">
+        <defs>
+          <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+          </marker>
+        </defs>
+
+        <rect x="12" y="14" width="280" height="156" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+        <text x="26" y="34" fill="var(--accent-ink)" font-size="10.8" font-weight="700" letter-spacing="0.05em">PLANE 1 · CORE INFRA (B1–B8)</text>
+        <rect x="24" y="46" width="256" height="110" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+        <text x="36" y="66" fill="var(--ink)" font-size="11.2" font-weight="700">Stages 0 &amp; 1 · Active Code</text>
+        <text x="36" y="84" fill="var(--ink-muted)" font-size="9.6">STRIDE (defender): 47 threats (T1–T14)</text>
+        <text x="36" y="100" fill="var(--ink-muted)" font-size="9.6">ATT&amp;CK v20.0 (attacker): 41 / 29 techs</text>
+        <text x="36" y="118" fill="var(--ok)" font-size="9.4" font-weight="600">B1–B2, B6 SHA pin, B8 SSH key</text>
+        <text x="36" y="134" fill="var(--amber)" font-size="9.4">B3–B5, B7 vendor settings: UNVERIFIED</text>
+        <text x="36" y="148" fill="var(--bad)" font-size="9.1">Repudiation gaps sit outside ATT&amp;CK</text>
+
+        <rect x="320" y="14" width="280" height="156" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+        <text x="334" y="34" fill="var(--accent-ink)" font-size="10.8" font-weight="700" letter-spacing="0.05em">PLANE 2 · TELEMETRY (SB1–SB5)</text>
+        <rect x="332" y="46" width="256" height="110" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+        <text x="344" y="66" fill="var(--ink)" font-size="11.2" font-weight="700">Stage 2 · Written, Not Applied</text>
+        <text x="344" y="84" fill="var(--ink-muted)" font-size="9.6">STRIDE: 15 threats (stacks/20-telemetry)</text>
+        <text x="344" y="100" fill="var(--ink-muted)" font-size="9.6">Cloud connectors → home SIEM/scraper</text>
+        <text x="344" y="118" fill="var(--ok)" font-size="9.4" font-weight="600">curl -K -, private bind, apt key pin</text>
+        <text x="344" y="134" fill="var(--amber)" font-size="9.4">Home manager &amp; service key: UNVERIFIED</text>
+        <text x="344" y="148" fill="var(--bad)" font-size="9.1">High: path home, shared API, hostboot</text>
+
+        <rect x="628" y="14" width="280" height="156" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+        <text x="642" y="34" fill="var(--accent-ink)" font-size="10.8" font-weight="700" letter-spacing="0.05em">PLANE 3 · AI TOOLS (AB1–AB5)</text>
+        <rect x="640" y="46" width="256" height="110" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+        <text x="652" y="66" fill="var(--ink)" font-size="11.2" font-weight="700">ATLAS v2026.09 · Agent Workflow</text>
+        <text x="652" y="84" fill="var(--ink-muted)" font-size="9.6">12 threats · 20 distinct ATLAS techs</text>
+        <text x="652" y="100" fill="var(--ink-muted)" font-size="9.6">Coding agent, hosted reviewer, local LLM</text>
+        <text x="652" y="118" fill="var(--ok)" font-size="9.4" font-weight="600">SHA pins + source/date provenance</text>
+        <text x="652" y="134" fill="var(--amber)" font-size="9.4">Tool perms &amp; proxy config: UNVERIFIED</text>
+        <text x="652" y="148" fill="var(--bad)" font-size="9.1">Prompt rule != enforcement boundary</text>
+
+        <line x1="152" y1="170" x2="152" y2="196" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+        <line x1="460" y1="170" x2="460" y2="196" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+        <line x1="768" y1="170" x2="768" y2="196" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+
+        <rect x="12" y="199" width="896" height="52" rx="7" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.4" />
+        <text x="460" y="219" text-anchor="middle" fill="var(--accent-ink)" font-size="10.8" font-weight="700" letter-spacing="0.04em">EVIDENCE STANDARD (THREAT DRAGON v2.6.2 — NO "ACCEPTED" STATUS EXISTS)</text>
+        <text x="460" y="238" text-anchor="middle" fill="var(--ink)" font-size="9.7">Mitigated = visible in repo code/config   |   Open = gap OR Accepted risk (starts with "Accepted")   |   UNVERIFIED: = vendor/host/live claim (stays Open)</text>
+      </svg>
+      <p class="diagram-caption">
+        All four models share automated layout checks (<code>scripts/threat_dragon_layout.py --check</code>) and pinned framework IDs (<code>docs/threat-model/framework-reference.json</code>). Color or technique listing alone never proves detection coverage.
+      </p>
+    </div>
+
+    <h2 id="sec-b1-b8">2. Infrastructure &amp; Pipeline Trust Boundaries (<code>B1–B8</code>)</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Core infrastructure and pipeline trust boundaries B1 through B8">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Trust Edge (Threat Dragon)</th>
+            <th scope="col">Primary Controls in Code / Config</th>
+            <th scope="col">Status &amp; <code>UNVERIFIED:</code> Limits</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>B1</code></th>
+            <td>No inbound from internet to connectors</td>
+            <td>Zero public inbound rules in <code>modules/firewall</code> (only tag-scoped connector-to-connector TCP 22 inside VPC); outbound-only Twingate Connectors; key-only <code>sshd</code> (<code>cah-admin</code>); <code>cah-apt-key-check</code> key pin.</td>
+            <td><strong>Mitigated</strong> for network rules &amp; apt key (T1, T9). <strong>Open / Accepted:</strong> outbound egress stays wide (not yet modeled); host lock &amp; <code>zero_ports_check.py</code> <code>UNVERIFIED:</code> live.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B2</code></th>
+            <td>PR reaches repository &amp; CI only</td>
+            <td><code>ci.yml</code> declares <code>permissions: {}</code>, zero cloud creds, Actions pinned by commit SHA, mocked <code>tofu test</code>, <code>cost_check.py</code>, <code>identifier_check.py</code>, Gitleaks, CodeQL.</td>
+            <td><strong>Mitigated</strong> for credential-less CI &amp; SHA pins (T7). <strong>Open:</strong> unpinned weekly connector updates, unpinned <code>pytest</code>, or already-malicious pinned commits.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B3</code></th>
+            <td>Push policy never proposes a Spacelift run</td>
+            <td><code>.spacelift/policies/push.rego</code> defines <code>track</code> + <code>ignore if not track</code>; omits <code>propose</code> &amp; <code>allow_fork</code> (tested in <code>push_test.rego</code>).</td>
+            <td><strong>Open (<code>UNVERIFIED:</code>):</strong> Paid Spacelift feature pasted manually—repo cannot confirm <code>push.rego</code> or <code>plan.rego</code> is attached in live Spacelift.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B4</code></th>
+            <td>Branch protection + <code>CI green</code> guard <code>main</code></td>
+            <td>Single required check job (<code>CI green</code> with <code>if: always()</code>) fails if any upstream job skips or cancels.</td>
+            <td><strong>Open (<code>UNVERIFIED:</code>):</strong> GitHub branch protection rules, required reviews, and single-writer enforcement are vendor settings outside the repo.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B5</code></th>
+            <td>Only a merged commit becomes a tracked run</td>
+            <td><code>push.rego</code> requires <code>input.push.branch == input.stack.branch</code>, no Git tag, and stack root or <code>shared_prefixes</code> change.</td>
+            <td><strong>Open (<code>UNVERIFIED:</code>):</strong> Depends on B3 attachment &amp; B4 protection. Script run-type checks in <code>doppler-env.sh</code> guard honest code only.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B6</code></th>
+            <td>Read-only Doppler token, fetched by name</td>
+            <td><code>scripts/spacelift/doppler-env.sh</code> verifies CLI SHA-256, checks placeholder rules, fetches explicit stack list in <code>before_init</code> &amp; <code>before_apply</code>, emits <code>::add-mask</code>.</td>
+            <td><strong>Mitigated</strong> for CLI integrity (T8). <strong>Open (<code>UNVERIFIED:</code>):</strong> Token scope/90d expiry, live <code>::add-mask</code> behavior, &amp; state read ACL (T4, T6). No read-audit record inside repo.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B7</code></th>
+            <td>Human confirms every apply</td>
+            <td><code>plan.rego</code> denies <code>autodeploy == true</code> (no allowlist) plus open ingress/egress/unknowns/IPv6/core destroy.</td>
+            <td><strong>Open (<code>UNVERIFIED:</code>):</strong> Human review &amp; live <code>plan.rego</code> attachment are external; Repudiation gap—nothing in repo proves who clicked Confirm.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>B8</code></th>
+            <td>IdP sign-in &amp; per-resource ACL</td>
+            <td>One <code>twingate_resource</code> per host + TCP 22 port (pinned by tests); independent SSH key required on droplet (<code>cah-admin</code>).</td>
+            <td><strong>Mitigated</strong> for SSH second factor. <strong>Open (<code>UNVERIFIED:</code>):</strong> IdP MFA, sign-in policy, token revocation, and accepted dual-connector lockout (T2, T13).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="sec-sb-ab">3. Telemetry (<code>SB1–SB5</code>) &amp; AI Tooling (<code>AB1–AB5</code>) Boundary Matrices</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Stage 2 telemetry trust boundaries SB1 through SB5">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Telemetry Edge (Stage 2 — Written, Not Applied)</th>
+            <th scope="col">Controls in Repo (15 STRIDE Threats)</th>
+            <th scope="col">Status &amp; <code>UNVERIFIED:</code> Limits</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>SB1</code></th>
+            <td>Cloud site (<code>stacks/20-telemetry</code>)</td>
+            <td>Opt-in flags; <code>cah-node-exporter-run</code> binds private address only; <code>cah-apt-key-check</code> pins required log-agent fingerprint.</td>
+            <td><strong>Mitigated:</strong> metrics private bind &amp; apt key. <strong>Open:</strong> root stopping agent, watch-only auditd (Accepted), 1 GB RAM starvation, <code>metadata_lock</code> off by default.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>SB2</code></th>
+            <td>Service-account ACL</td>
+            <td>1 Twingate resource per <code>logging_servers</code> entry, 1 port/protocol, ICMP off, other protocol <code>DENY_ALL</code>; preconditions block port 9100 &amp; enforce port allowlist.</td>
+            <td><strong>Open (High):</strong> Compromised connector path home, stolen out-of-band service key, key storage/rotation &amp; headless client <code>UNVERIFIED:</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>SB3</code></th>
+            <td>Hostboot secret</td>
+            <td><code>cah-log-shipping-firstboot</code> passes token via <code>curl -K -</code> on stdin (no argv/disk leak), removes token file first, keeps single password value.</td>
+            <td><strong>Mitigated:</strong> process-list/disk leak. <strong>Open (High):</strong> token readable via metadata endpoint until <code>metadata_lock</code> rolls out; state read &amp; lifetime <code>UNVERIFIED:</code>.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>SB4</code></th>
+            <td>Home network (outside repo)</td>
+            <td>Agent name format validated (<code>-connector-&lt;instance&gt;</code>) before enrollment.</td>
+            <td><strong>Open (<code>UNVERIFIED:</code>):</strong> Home Wazuh manager enrollment, decoders, rate limits, journald filter syntax, &amp; silent-agent alerting live off-repo.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>SB5</code></th>
+            <td>Tracked run on <code>main</code></td>
+            <td>Only tracked runs on <code>main</code> load <code>TWINGATE_API_TOKEN</code> + <code>TWINGATE_NETWORK</code> via <code>doppler-env.sh</code>.</td>
+            <td><strong>Open (High, <code>UNVERIFIED:</code>):</strong> Shared Read/Write/Provision Twingate key can grant access to home logging resources; scope/rotation outside repo.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap" tabindex="0" role="region" aria-label="AI coding and review agent trust boundaries AB1 through AB5">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">AI Tooling Edge (12 ATLAS v2026.09 Threats)</th>
+            <th scope="col">ATLAS Technique IDs &amp; Design Control</th>
+            <th scope="col">Status &amp; Verification Reality</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row"><code>AB1</code></th>
+            <td>Untrusted text becomes model input (PRs, issues, fetched docs, diffs)</td>
+            <td><code>AML.T0051.001</code>, <code>AML.T0093</code>, <code>AML.T0099</code>, <code>AML.T0130</code>. Treat PR/issue text as data; record source &amp; retrieval date; ask review bot for findings, not verdict.</td>
+            <td><strong>Mitigated:</strong> fetched doc provenance (<code>T0099</code>). <strong>Open (High):</strong> indirect prompt injection steers agent or reviewer; defense relies on AB2/AB4/AB5.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>AB2</code></th>
+            <td>Agent tool permissions (exec, fork code, quota)</td>
+            <td><code>AML.T0053</code>, <code>AML.T0101</code>, <code>AML.T0050</code>, <code>AML.T0034.002</code>. Least-privilege tool permissions; run fork code in zero-cred CI (B2); spending caps.</td>
+            <td><strong>Open (High, <code>UNVERIFIED:</code>):</strong> A prompt rule (<em>"never run tofu apply"</em>) is <strong>not</strong> a boundary—enforcement lives outside repo on host/provider.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>AB3</code></th>
+            <td>Prompts leave the machine (hosted vs. local LLM)</td>
+            <td><code>AML.T0132</code>, <code>AML.T0006.002</code>. Tool-less local LLM limits blast radius to summary text; proxy/bind local server tightly.</td>
+            <td><strong>Open (<code>UNVERIFIED:</code>):</strong> Local model server config &amp; planned per-client proxy are outside repository; no config verified in repo.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>AB4</code></th>
+            <td>Secrets never in agent context or public PRs</td>
+            <td><code>AML.T0057</code>, <code>AML.T0083</code>, <code>AML.T0055</code>, <code>AML.T0086</code>, <code>AML.T0077</code>. Zero secrets in Git; keep env clean; push/PR comment leaks are instant before CI runs.</td>
+            <td><strong>Open (High):</strong> Must prevent leakage <em>before</em> push—post-push CI cannot undo a public PR or comment exposure.</td>
+          </tr>
+          <tr>
+            <th scope="row"><code>AB5</code></th>
+            <td>A person reads the diff before merge (plans, deps, code)</td>
+            <td><code>AML.T0080</code>, <code>AML.T0081</code>, <code>AML.T0060</code>, <code>AML.T0011.001</code>. SHA-pinned Actions, Doppler SHA-256, apt fingerprint pin, review plans/handoffs like code.</td>
+            <td><strong>Mitigated:</strong> hallucinated dependency/action risk (<code>T0060</code>). <strong>Open (High):</strong> context poisoning via merged agent docs depends on B4 review.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="sec-compare">4. Side-by-Side Guide: STRIDE vs. MITRE ATT&amp;CK vs. MITRE ATLAS</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Side-by-side comparison of STRIDE, MITRE ATT&CK, and MITRE ATLAS frameworks">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Aspect</th>
+            <th scope="col">STRIDE</th>
+            <th scope="col">MITRE ATT&amp;CK (Enterprise v20.0)</th>
+            <th scope="col">MITRE ATLAS (v2026.09)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Lens / Perspective</th>
+            <td><strong>Defender-centric</strong> design-flaw taxonomy (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege).</td>
+            <td><strong>Attacker-centric</strong> knowledge base of real-world adversary tactics (goals) and techniques observed in intrusions.</td>
+            <td><strong>Attacker-centric (AI/ML)</strong> ATT&amp;CK-style knowledge base for attacks on models, prompts, agents, and AI tooling.</td>
+          </tr>
+          <tr>
+            <th scope="row">Core Question</th>
+            <td><em>"What can go wrong with this element or flow in my design?"</em></td>
+            <td><em>"How would a real attacker do this, and which event would detect it?"</em></td>
+            <td><em>"How can an AI system or agentic workflow be steered, leaked, or abused?"</em></td>
+          </tr>
+          <tr>
+            <th scope="row">Best Used When</th>
+            <td>Drawing data-flow diagrams and trust boundaries before building or alerting exists.</td>
+            <td>Choosing detections, building Navigator layers, mapping incidents, or cross-team reporting.</td>
+            <td>A workflow reads untrusted text, invokes tools from model output, or serves/trains models.</td>
+          </tr>
+          <tr>
+            <th scope="row">Explicitly NOT For</th>
+            <td>Ranking likelihood or naming specific detection events/records (only 6 broad boxes).</td>
+            <td>Finding undrawn design flaws or Repudiation gaps (missing audit trails); not a 100% checklist.</td>
+            <td>Replacing ATT&amp;CK for non-AI infra; fast-moving IDs require strict release pinning.</td>
+          </tr>
+          <tr>
+            <th scope="row">Unit &amp; ID Shape</th>
+            <td>Single letter per element (<code>S</code>, <code>T</code>, <code>R</code>, <code>I</code>, <code>D</code>, <code>E</code>). No global IDs.</td>
+            <td>Technique <code>Tnnnn[.nnn]</code> under tactic(s) <code>TAnnnn</code> (e.g., <code>T1552.005</code>, <code>T1677</code>).</td>
+            <td>Technique <code>AML.Tnnnn[.nnn]</code> under tactic(s) <code>AML.TAnnnn</code> (e.g., <code>AML.T0051.001</code>).</td>
+          </tr>
+          <tr>
+            <th scope="row">CAH Model &amp; Version Trap</th>
+            <td>47 core + 15 Stage 2 threats. Vocabularies are <em>not</em> threat models—pair with diagrams.</td>
+            <td>41 threats · 29 techs + Navigator layer. IDs move! (e.g., v18.1 <code>T1562.008</code> → v20.0 <code>T1685.002</code>).</td>
+            <td>12 threats · 20 techs. Pinned with source/date in <code>framework-reference.json</code>; tested in CI.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="sec-evidence">5. Evidence Standard, Accepted Risks &amp; Local <code>$0</code> Verification</h2>
+    <div class="grid-2">
+      <div class="card">
+        <span class="card-tag">Evidence Rigor</span>
+        <h3><code>Mitigated</code> vs. <code>Open</code> vs. <code>UNVERIFIED:</code></h3>
+        <ul class="checklist">
+          <li><strong><code>Mitigated</code>:</strong> Allowed <em>only</em> when a concrete control is visible in repository code or config (e.g., <code>modules/firewall</code>, SHA-256 CLI check, <code>cah-apt-key-check</code>).</li>
+          <li><strong><code>Open</code> (includes Accepted risk):</strong> Threat Dragon v2.6.2 exposes only <code>Open</code>, <code>Mitigated</code>, and <code>Not applicable</code>—no <code>Accepted</code> status. CAH marks accepted risks (<code>T5</code>, <code>T6</code>, <code>T10</code>, <code>T13</code>) as <code>Open</code> starting with <code>"Accepted"</code> so red elements stay visible on purpose.</li>
+          <li><strong><code>UNVERIFIED:</code> prefix:</strong> Mandatory whenever a claim depends on vendor console settings (branch protection, Spacelift policy attachment, Doppler ACLs, IdP MFA) or untested host runtime state. Status stays <code>Open</code>.</li>
+          <li><strong>Modeled ≠ Detected:</strong> Naming <code>T1552.005</code> or coloring an ATT&amp;CK Navigator cell does not create a detection or fix.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <span class="card-tag amber">Local $0 Safety Rules</span>
+        <h3>Verify JSON Models &amp; Open Safely</h3>
+        <pre><code># 1. Verify layout generated by script (never hand-edit positions)
+python3 -I scripts/threat_dragon_layout.py --check
+
+# 2. Verify boundary names, IDs, &amp; pinned framework-reference.json
+python3 -I -m pytest tests/test_threat_dragon_model.py \
+  tests/test_threat_dragon_layout.py \
+  tests/test_threat_frameworks.py -q</code></pre>
+        <ul class="checklist">
+          <li><strong>Local Session only:</strong> In hosted Threat Dragon, pick <em>Login to Local Session</em>—never GitHub OAuth (requests <code>public_repo</code> write scope).</li>
+          <li><strong>No real data in hosted tools:</strong> Never paste live hostnames, account IDs, tenant names, or tokens into third-party web apps; use desktop or local Docker for private models.</li>
+          <li><strong>Known unmodeled gaps:</strong> Wide connector outbound egress, AWS twin Spacelift hooks, <code>wiki.yml</code>, <code>labs/</code>, and planned edge/honeypot stacks.</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer class="page-footer">
+      <strong>Teach · Zero-Trust Cloud Security Architecture</strong> ·
+      <a href="../index.html">Course Home</a> ·
+      <a href="./0001-ztna-firewall-hardening-matrix.html">Ref 0001</a> ·
+      <a href="./0002-iac-policy-secrets-pipeline.html">Ref 0002</a> ·
+      <a href="../MISSION.md">Mission</a> ·
+      <a href="../RESOURCES.md">Resources</a> ·
+      <a href="../learning-records/0001-baseline.md">Baseline Learning Record</a> ·
+      Phase 3 next: Lesson 0008 (<code>#15</code>, planned)
+    </footer>
+  </main>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Drawer">
+    <div class="drawer-header">
+      <strong>Reference Sheet 0003 · Index &amp; Sources</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p class="rail-heading">Quick Jump</p>
+    <ul>
+      <li><a href="#sec-map" data-drawer-close>1. Three-Plane Map &amp; Evidence Gate</a></li>
+      <li><a href="#sec-b1-b8" data-drawer-close>2. Infra &amp; Pipeline Boundaries (<code>B1–B8</code>)</a></li>
+      <li><a href="#sec-sb-ab" data-drawer-close>3. Telemetry (<code>SB1–SB5</code>) &amp; AI (<code>AB1–AB5</code>)</a></li>
+      <li><a href="#sec-compare" data-drawer-close>4. STRIDE vs. ATT&amp;CK vs. ATLAS</a></li>
+      <li><a href="#sec-evidence" data-drawer-close>5. Evidence Rules &amp; Local <code>$0</code> Checks</a></li>
+    </ul>
+    <p class="rail-heading">Course Reference Sheets</p>
+    <ul>
+      <li><a href="./0001-ztna-firewall-hardening-matrix.html">Ref 0001 · ZTNA, Firewall &amp; Hardening Matrix</a></li>
+      <li><a href="./0002-iac-policy-secrets-pipeline.html">Ref 0002 · IaC, Policy &amp; Secrets Pipeline</a></li>
+      <li><a href="./0003-stride-attack-atlas-boundary-checklist.html" data-drawer-close>Ref 0003 · STRIDE, ATT&amp;CK &amp; ATLAS Checklist</a></li>
+    </ul>
+    <p class="rail-heading">Verified Primary Sources</p>
+    <ul>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/README.md" target="_blank" rel="noopener"><code>docs/threat-model/README.md</code></a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.threat-dragon.json" target="_blank" rel="noopener">STRIDE Model (<code>B1–B8</code>, 47 threats)</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.stage2.threat-dragon.json" target="_blank" rel="noopener">Stage 2 Telemetry Model (<code>SB1–SB5</code>, 15 threats)</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.attack.threat-dragon.json" target="_blank" rel="noopener">MITRE ATT&amp;CK Model (41 threats)</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.atlas.threat-dragon.json" target="_blank" rel="noopener">MITRE ATLAS Model (<code>AB1–AB5</code>, 12 threats)</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/framework-reference.json" target="_blank" rel="noopener"><code>framework-reference.json</code> (Pinned IDs)</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Model.md" target="_blank" rel="noopener">Threat Model Guide (<code>T1–T14</code>)</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Frameworks-STRIDE-ATTACK-ATLAS.md" target="_blank" rel="noopener">Threat Frameworks: STRIDE, ATT&amp;CK &amp; ATLAS</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Dragon-Exercise.md" target="_blank" rel="noopener">Threat Dragon Exercise</a></li>
+      <li><a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Model-Exercise.md" target="_blank" rel="noopener">Threat Model Exercise</a></li>
+    </ul>
+  </aside>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
