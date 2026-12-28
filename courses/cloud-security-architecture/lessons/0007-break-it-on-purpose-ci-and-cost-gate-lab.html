@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0007: Break-It-on-Purpose CI &amp; Cost-Gate Lab</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0007-break-it-on-purpose-ci-and-cost-gate-lab">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link" href="./0005-spacelift-opa-policies-and-no-local-apply.html">Lesson 0005</a>
+        <a class="nav-link" href="./0006-doppler-secrets-and-zero-credential-repos.html">Lesson 0006</a>
+        <a class="nav-link active" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html">Lesson 0007</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Lessons 0004–0006 built the Phase 2 pipeline. Focus now: <strong>intentionally breaking firewall, VPC, OPA, and cost controls locally at <code>$0</code>—and reading why tests actually fail</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 2 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="../reference/0002-iac-policy-secrets-pipeline.html"><span>Ref 0002 · IaC &amp; Policy Matrix</span><span class="pill">Ready</span></a></li>
+          <li><a class="lesson-item" href="./0004-opentofu-layered-stacks-state-and-drift.html"><span>0004 · Stacks, State &amp; Drift</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item" href="./0005-spacelift-opa-policies-and-no-local-apply.html"><span>0005 · Spacelift &amp; OPA Gates</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item" href="./0006-doppler-secrets-and-zero-credential-repos.html"><span>0006 · Doppler &amp; Zero-Cred Repos</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html"><span>0007 · Break-It CI Lab</span><span class="pill">Active</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 2 · Lesson 0007 · Security-as-Code, Secrets &amp; CI Gates</p>
+        <h1>Break-It-on-Purpose CI and Cost-Gate Lab</h1>
+        <p class="lead">
+          Reading that a firewall stays closed or a cost ceiling holds is not proof that your checks catch regressions.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Labs-Break-It-on-Purpose.md" target="_blank" rel="noopener">Labs: Break It on Purpose</a>,
+          you weaken real controls on a local throwaway branch at <code>$0</code>—locking in a prediction first—and discover that a red check can still fail for a surprising reason.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In &amp; Throwaway Branch Rule</div>
+          <p>
+            Phase 2 of <a href="../MISSION.md">MISSION.md</a> ends here by proving every security and budget guardrail empirically with zero cloud spend.
+            Before touching any file in a local clone of <code>Clouds-Against-Humanity</code>, create a throwaway branch (<code>git switch -c lab</code>), lock each prediction in the worksheet below, run the local check, and run <code>git restore &lt;file&gt;</code> after every experiment so <code>git status</code> ends completely clean.
+          </p>
+        </div>
+
+        <h2>1. The Predict → Break → Verify → Restore Loop</h2>
+        <p>
+          Writing down your prediction before running the test turns passive reading into durable engineering judgment. If your prediction matches, you understood the control. If it misses—for example, when an unrelated crash hides the assertion you expected—the gap exposes an assumption before a production incident ever does.
+        </p>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 220" width="100%" height="auto" role="img" aria-label="Predict-break-verify-restore loop showing branching between expected guard assertion and wrong-reason crash or skipped tests" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok)" />
+            </marker>
+            <marker id="arrow-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)" />
+            </marker>
+          </defs>
+
+          <rect x="12" y="16" width="896" height="188" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="26" y="36" font-size="10.8" font-weight="700" letter-spacing="0.05em" fill="var(--accent-ink)">$0 LOCAL THROWAWAY BRANCH (git switch -c lab) — ZERO CLOUD CREDENTIALS</text>
+
+          <rect x="26" y="64" width="138" height="84" rx="6" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.3" />
+          <text x="38" y="86" font-size="11.2" font-weight="700" fill="var(--accent-ink)">1. Predict</text>
+          <text x="38" y="104" font-size="9.4" fill="var(--ink-muted)">Name exact test,</text>
+          <text x="38" y="118" font-size="9.4" fill="var(--ink-muted)">assertion, &amp; skip</text>
+          <text x="38" y="132" font-size="9.2" fill="var(--ink)">Lock in browser</text>
+
+          <rect x="190" y="64" width="138" height="84" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="202" y="86" font-size="11.2" font-weight="700" fill="var(--ink)">2. Break 1 Rule</text>
+          <text x="202" y="104" font-size="9.4" fill="var(--ink-muted)">Firewall · VPC</text>
+          <text x="202" y="118" font-size="9.4" fill="var(--ink-muted)">OPA push.rego</text>
+          <text x="202" y="132" font-size="9.4" fill="var(--ink-muted)">Cost manifest</text>
+
+          <rect x="354" y="64" width="142" height="84" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="366" y="86" font-size="11.2" font-weight="700" fill="var(--ink)">3. Run Local CI</text>
+          <text x="366" y="104" font-size="9.2" fill="var(--ink-muted)">tofu test (mocked)</text>
+          <text x="366" y="118" font-size="9.2" fill="var(--ink-muted)">opa test -v</text>
+          <text x="366" y="132" font-size="9.2" fill="var(--ink-muted)">cost_check.py</text>
+
+          <rect x="524" y="50" width="210" height="50" rx="6" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.3" />
+          <text x="536" y="70" font-size="10.4" font-weight="700" fill="var(--ok)">4A. Expected Guard Fires</text>
+          <text x="536" y="86" font-size="9.1" fill="var(--ink-muted)">Message names violated invariant</text>
+
+          <rect x="524" y="112" width="210" height="50" rx="6" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.3" />
+          <text x="536" y="132" font-size="10.4" font-weight="700" fill="var(--bad)">4B. Wrong-Reason Crash / Skip</text>
+          <text x="536" y="148" font-size="9.1" fill="var(--ink-muted)">Null error halts file before assert</text>
+
+          <rect x="762" y="64" width="132" height="84" rx="6" fill="var(--svg-card)" stroke="var(--amber)" stroke-width="1.3" />
+          <text x="774" y="86" font-size="11.2" font-weight="700" fill="var(--amber)">5. Restore</text>
+          <text x="774" y="105" font-size="9.3" fill="var(--ink)">git restore &lt;file&gt;</text>
+          <text x="774" y="121" font-size="9.2" fill="var(--ink-muted)">Check git status</text>
+          <text x="774" y="135" font-size="9.2" fill="var(--ink-muted)">is 100% clean</text>
+
+          <line x1="164" y1="106" x2="187" y2="106" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="328" y1="106" x2="351" y2="106" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="496" y1="90" x2="521" y2="75" stroke="var(--ok)" stroke-width="1.5" marker-end="url(#arrow-ok)" />
+          <line x1="496" y1="122" x2="521" y2="137" stroke="var(--bad)" stroke-width="1.5" marker-end="url(#arrow-bad)" />
+          <line x1="734" y1="75" x2="759" y2="92" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+          <line x1="734" y1="137" x2="759" y2="120" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+
+          <text x="26" y="186" font-size="9.6" fill="var(--ink-muted)">Rule: "skip" in tofu test means "not checked", never "passed." Always read the exact error message before trusting a red gate.</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Never celebrate a red exit code blindly. Inspect whether the gate caught your violation through the intended assertion (4A) or crashed early on an unrelated assumption and skipped remaining checks (4B).
+        </div>
+      </div>
+
+      <div class="prose">
+        <h2>2. Why Red Output Can Still Mislead You (Plus Bonus Lab 5)</h2>
+        <p>
+          Two failure patterns show up repeatedly across CI security suites:
+        </p>
+        <ul>
+          <li><strong>Fail-for-the-wrong-reason masking:</strong> In OpenTofu, a failing <code>run</code> stops subsequent runs inside the same <code>.tftest.hcl</code> file. If an output expression crashes on a <code>null</code> attribute before your security assertion executes, you still see red—yet the assertion never ran, and dozens of downstream checks report <code>skip</code>.</li>
+          <li><strong>Fail-closed allowlists &amp; lifecycle history:</strong> In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/How-Money-Works-in-the-Cloud.md" target="_blank" rel="noopener">How Money Works in the Cloud</a> and <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/ci_cost_gate.sh" target="_blank" rel="noopener"><code>scripts/ci_cost_gate.sh</code></a>, unrecognized resource types fail even when the printed total stays <code>$12.00/mo</code>. On pull requests, <code>ci_cost_gate.sh</code> shallow-fetches the base branch's <code>docs/stages/approved.json</code> (<code>--base-approved</code>) so a <code>done</code> phase cannot be quietly edited or switched back on—and fails closed if that fetch fails. Its honest limit: regex HCL scanning cannot see dynamic types, bandwidth overage, or console-created resources, leaving <code>$10</code> / <code>$25</code> billing alerts as the cloud backstop.</li>
+          <li><strong>Bonus Lab 5 (Secrets Hook Prefix Trap):</strong> Run <code>python3 -I -m pytest tests/test_doppler_env.py -q</code> (<code>31 passed</code> against a sandbox fake Doppler). If you replace <code>if [ "$_branch" != "main" ]</code> with <code>if false; then</code> in <code>scripts/spacelift/doppler-env.sh</code>, three cases of <code>test_non_main_branch_gets_nothing</code> fail: <code>feature/x</code>, <code>mainline</code> (catching sloppy prefix checks), and an empty branch name. Restore with <code>git restore scripts/spacelift/doppler-env.sh</code>.</li>
+        </ul>
+
+        <h2>3. Interactive Prediction-First Lab Worksheet (4 Core Breakages)</h2>
+        <p>
+          Work through each breakage below. Write your prediction into the text box first (persisted in <code>localStorage</code>), run the command locally on your <code>lab</code> branch, then reveal the exact CAH output to compare actual vs. expected failures.
+        </p>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0007-lab-firewall">
+          <div class="callout-title">Lab 1 · Open an Inbound Firewall Rule (<code>modules/firewall/main.tf</code>)</div>
+          <div class="prediction-meta">
+            <span>Baseline: 34 passed, 0 failed</span>
+            <span>Restore: <code>git restore modules/firewall/main.tf</code></span>
+          </div>
+          <p class="prediction-prompt">
+            Setup: <code>tofu -chdir=modules/firewall init -backend=false &amp;&amp; tofu -chdir=modules/firewall test</code>.
+            Break: above <code>dynamic "inbound_rule"</code> in <code>modules/firewall/main.tf</code>, insert an SSH rule using <code>source_addresses = ["0.0.0.0/0", "::/0"]</code>.
+            Predict which line fails, whether the zero-inbound assertion runs, and how many of the remaining 33 tests execute.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict: (1) exact failing line/message, (2) does length(inbound_rule)==0 run, (3) pass/fail/skip counts..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p><strong>Actual result (wrong reason!):</strong> <code>denies_all_inbound</code> crashes in <code>outputs.tf</code> line 28 (<code>Error: Invalid function argument</code> — <code>r.source_tags is null</code>). Result: <code>Failure! 0 passed, 1 failed, 33 skipped.</code></p>
+            <p style="margin-bottom: 0;"><strong>Why it matters:</strong> The assertion <code>length(digitalocean_firewall.this.inbound_rule) == 0</code> never executed because <code>outputs.tf</code> assumes every inbound rule uses <code>source_tags</code>. Replace the rule with <code>source_tags = [var.tag]</code> to watch the two intended assertions fire directly. <strong>Restore:</strong> <code>git restore modules/firewall/main.tf</code>.</p>
+          </div>
+        </div>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0007-lab-vpc">
+          <div class="callout-title">Lab 2 · Drop VPC Private-CIDR Regex (<code>modules/vpc/variables.tf</code>)</div>
+          <div class="prediction-meta">
+            <span>Baseline: passes</span>
+            <span>Restore: <code>git restore modules/vpc/variables.tf</code></span>
+          </div>
+          <p class="prediction-prompt">
+            Setup: <code>tofu -chdir=modules/vpc init -backend=false &amp;&amp; tofu -chdir=modules/vpc test</code>.
+            Break: in <code>modules/vpc/variables.tf</code>, keep <code>can(cidrnetmask(var.ip_range))</code> and delete the <code>&amp;&amp; can(regex(...))</code> private-address check.
+            Predict what <code>rejects_public_range</code> (input <code>8.8.8.0/24</code>) prints and what happens to <code>rejects_malformed_range</code> right after it.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict: (1) failure wording on rejects_public_range, (2) status of rejects_malformed_range, (3) totals..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p><strong>Actual result:</strong> <code>rejects_public_range</code> fails with <code>Error: Missing expected failure</code> on <code>expect_failures = [var.ip_range]</code>. Result: <code>Failure! 1 passed, 1 failed, 4 skipped.</code></p>
+            <p style="margin-bottom: 0;"><strong>Takeaway:</strong> Nothing crashed inside the resource—a guard test succeeds when bad input is refused, and fails when it slips through. Meanwhile <code>rejects_malformed_range</code> reports <code>skip</code>: read <code>skip</code> as "not checked", never "fine." <strong>Restore:</strong> <code>git restore modules/vpc/variables.tf</code>.</p>
+          </div>
+        </div>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0007-lab-opa">
+          <div class="callout-title">Lab 3 · Violate OPA <code>push.rego</code> (<code>.spacelift/policies/push.rego</code>)</div>
+          <div class="prediction-meta">
+            <span>Baseline: PASS 16/16 (OPA 1.21.0)</span>
+            <span>Restore: <code>git restore .spacelift/policies/push.rego</code></span>
+          </div>
+          <p class="prediction-prompt">
+            Setup: verify OPA <code>v1.21.0</code> tarball against its <code>.sha256</code> file before running <code>./opa test .spacelift/policies -v</code>.
+            Break: append <code>propose if { input.pull_request }</code> to <code>.spacelift/policies/push.rego</code>.
+            Predict how many of the 16 tests fail—and why a non-PR branch test breaks too.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict: (1) how many tests fail out of 16, (2) which non-PR test fails and why null matters in Rego..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p><strong>Actual result (3 of 16 fail):</strong> <code>test_pull_request_touching_the_stack_is_not_proposed</code>, <code>test_docs_only_pull_request_starts_nothing</code>, AND <code>test_push_to_another_branch_starts_nothing</code>.</p>
+            <p style="margin-bottom: 0;"><strong>Why a branch test failed:</strong> Test fixtures include <code>"pull_request": null</code>. In Rego, an expression is false only when it is <code>false</code> or undefined—<code>null</code> is neither, so <code>input.pull_request</code> evaluates true on every event! <strong>Restore:</strong> <code>git restore .spacelift/policies/push.rego</code>.</p>
+          </div>
+        </div>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0007-lab-cost">
+          <div class="callout-title">Lab 4 · Trip the Cost Gate &amp; <code>$30/mo</code> Ceiling (<code>scripts/cost_check.py</code>)</div>
+          <div class="prediction-meta">
+            <span>Baseline: $12.00/mo vs. $30.00 ceiling</span>
+            <span>Restore: <code>git restore stacks/10-access/main.tf stacks/10-access/cost.json</code></span>
+          </div>
+          <p class="prediction-prompt">
+            Setup: <code>python3 -I scripts/cost_check.py --root .</code> prints <code>planned $12.00/mo, approved $12.00, active</code> and <code>phase stage-1 ceiling $30.00</code>.
+            Break Part A: append <code>resource "digitalocean_loadbalancer" "lab" { name = "lab"; region = var.region }</code> to <code>stacks/10-access/main.tf</code>.
+            Break Part B: restore, duplicate <code>connector_b</code> as <code>connector_c</code>, run, then add a 3rd entry to <code>cost.json</code> (and test exceeding <code>$30.00/mo</code>). Predict Part A's printed total and exit code.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict: (1) printed total and exit code for load balancer, (2) difference between connector_c vs. 3rd cost.json entry vs. >$30/mo..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p><strong>Actual result (Part A):</strong> Total still reads <code>planned $12.00/mo</code>, yet it exits <code>1</code>: <code>cost-check: resource type not on the free list, not approved, or outside its allowed file: stacks/10-access/main.tf: digitalocean_loadbalancer</code>. Unknown resources fail closed instead of pricing as <code>$0</code>.</p>
+            <p style="margin-bottom: 0;"><strong>Part B &amp; PR gate:</strong> Adding <code>connector_c</code> without a manifest entry trips count mismatch; adding the 3rd entry exceeds the approved <code>$12.00</code> total; raising droplets past <code>$30.00/mo</code> trips the <code>stage-1</code> ceiling. On PRs, <code>bash scripts/ci_cost_gate.sh</code> also runs <code>--base-approved</code> against base <code>docs/stages/approved.json</code>. <strong>Restore:</strong> <code>git restore stacks/10-access/main.tf stacks/10-access/cost.json</code>.</p>
+          </div>
+        </div>
+
+        <h2>4. Practice 1: Failure-Diagnosis Matcher</h2>
+        <p>
+          Match each intentional breakage below to the <strong>Catching Gate</strong>, the <strong>Actual Failure Mechanism</strong>, and the <strong>Restore &amp; Diagnostic Lesson</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Failure-Diagnosis Matcher (4 Breakages)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Diagnoses</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="outputs.tf crashes when r.source_tags is null, stopping the file before the zero-inbound assertion executes and skipping 33 remaining tests. Replace with source_tags to test the intended guard.">
+          <div class="scenario-title">Break A: Added <code>source_addresses = ["0.0.0.0/0", "::/0"]</code> SSH rule in <code>modules/firewall/main.tf</code></div>
+          <div class="scenario-desc">Baseline passed 34/34; after the edit, line 28 of <code>outputs.tf</code> throws an invalid function argument error.</div>
+          <div class="scenario-controls">
+            <label>Catching Gate
+              <select data-expected="fw_tofu_test" data-hint="Firewall rules are tested in modules/firewall via mocked tofu test.">
+                <option value="">-- Choose Gate --</option>
+                <option value="fw_tofu_test">tofu test (modules/firewall)</option>
+                <option value="vpc_tofu_test">tofu test (modules/vpc dir.)</option>
+                <option value="opa_test_cmd">opa test .spacelift/policies</option>
+                <option value="cost_check_cmd">cost_check.py / ci_cost_gate</option>
+              </select>
+            </label>
+            <label>Actual Failure Mechanism
+              <select data-expected="null_output_crash" data-hint="An address-based rule makes r.source_tags null, crashing outputs.tf before assertions run.">
+                <option value="">-- Choose Mechanism --</option>
+                <option value="null_output_crash">source_tags null crash (33 skip)</option>
+                <option value="missing_expect">Missing expected error (4 skips)</option>
+                <option value="rego_null_true">Rego null satisfies all 3 events</option>
+                <option value="fail_closed_unk">Unknown type denied at $12.00/mo</option>
+              </select>
+            </label>
+            <label>Restore &amp; Diagnostic Lesson
+              <select data-expected="restore_fw" data-hint="Restore main.tf, then retry with a tag-based rule to verify the actual assertion.">
+                <option value="">-- Choose Lesson --</option>
+                <option value="restore_fw">restore main.tf; swap tag rule</option>
+                <option value="restore_vpc">restore variables.tf; no skips</option>
+                <option value="restore_push">restore push.rego; test branch</option>
+                <option value="restore_cost">restore main.tf plus cost.json</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Dropping the private-CIDR regex lets 8.8.8.0/24 pass validation, triggering Missing expected failure and halting the file so 4 subsequent tests are skipped rather than checked.">
+          <div class="scenario-title">Break B: Removed <code>&amp;&amp; can(regex(...))</code> from <code>ip_range</code> validation in <code>modules/vpc/variables.tf</code></div>
+          <div class="scenario-desc"><code>rejects_public_range</code> passes <code>8.8.8.0/24</code> expecting validation to fail; <code>rejects_malformed_range</code> prints <code>skip</code>.</div>
+          <div class="scenario-controls">
+            <label>Catching Gate
+              <select data-expected="vpc_tofu_test" data-hint="VPC CIDR validation runs inside modules/vpc using mocked tofu test.">
+                <option value="">-- Choose Gate --</option>
+                <option value="fw_tofu_test">tofu test (modules/firewall)</option>
+                <option value="vpc_tofu_test">tofu test (modules/vpc dir.)</option>
+                <option value="opa_test_cmd">opa test .spacelift/policies</option>
+                <option value="cost_check_cmd">cost_check.py / ci_cost_gate</option>
+              </select>
+            </label>
+            <label>Actual Failure Mechanism
+              <select data-expected="missing_expect" data-hint="expect_failures fails when a bad input is accepted instead of rejected.">
+                <option value="">-- Choose Mechanism --</option>
+                <option value="null_output_crash">source_tags null crash (33 skip)</option>
+                <option value="missing_expect">Missing expected error (4 skips)</option>
+                <option value="rego_null_true">Rego null satisfies all 3 events</option>
+                <option value="fail_closed_unk">Unknown type denied at $12.00/mo</option>
+              </select>
+            </label>
+            <label>Restore &amp; Diagnostic Lesson
+              <select data-expected="restore_vpc" data-hint="Restore variables.tf and treat skipped tests as unchecked, not passing.">
+                <option value="">-- Choose Lesson --</option>
+                <option value="restore_fw">restore main.tf; swap tag rule</option>
+                <option value="restore_vpc">restore variables.tf; no skips</option>
+                <option value="restore_push">restore push.rego; test branch</option>
+                <option value="restore_cost">restore main.tf plus cost.json</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="In Rego, null is neither false nor undefined, so input.pull_request matches non-PR branch fixtures too, failing 3 of 16 tests including test_push_to_another_branch_starts_nothing.">
+          <div class="scenario-title">Break C: Added <code>propose if { input.pull_request }</code> to <code>.spacelift/policies/push.rego</code></div>
+          <div class="scenario-desc">Baseline OPA suite passed 16/16; fixtures carry <code>"pull_request": null</code> for regular branch pushes.</div>
+          <div class="scenario-controls">
+            <label>Catching Gate
+              <select data-expected="opa_test_cmd" data-hint="Push policy rules are validated with opa test against .spacelift/policies.">
+                <option value="">-- Choose Gate --</option>
+                <option value="fw_tofu_test">tofu test (modules/firewall)</option>
+                <option value="vpc_tofu_test">tofu test (modules/vpc dir.)</option>
+                <option value="opa_test_cmd">opa test .spacelift/policies</option>
+                <option value="cost_check_cmd">cost_check.py / ci_cost_gate</option>
+              </select>
+            </label>
+            <label>Actual Failure Mechanism
+              <select data-expected="rego_null_true" data-hint="In Rego, JSON null counts as truthy/defined, firing the propose rule on 3 test fixtures.">
+                <option value="">-- Choose Mechanism --</option>
+                <option value="null_output_crash">source_tags null crash (33 skip)</option>
+                <option value="missing_expect">Missing expected error (4 skips)</option>
+                <option value="rego_null_true">Rego null satisfies all 3 events</option>
+                <option value="fail_closed_unk">Unknown type denied at $12.00/mo</option>
+              </select>
+            </label>
+            <label>Restore &amp; Diagnostic Lesson
+              <select data-expected="restore_push" data-hint="Restore push.rego so propose stays omitted and branch pushes stay quiet.">
+                <option value="">-- Choose Lesson --</option>
+                <option value="restore_fw">restore main.tf; swap tag rule</option>
+                <option value="restore_vpc">restore variables.tf; no skips</option>
+                <option value="restore_push">restore push.rego; test branch</option>
+                <option value="restore_cost">restore main.tf plus cost.json</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="cost_check.py fails closed on any resource type not on the free-list allowlist or priced manifest, exiting 1 even though the printed total stays at $12.00/mo.">
+          <div class="scenario-title">Break D: Appended <code>digitalocean_loadbalancer</code> to <code>stacks/10-access/main.tf</code></div>
+          <div class="scenario-desc">The cost gate has no price entry for load balancers; planned total still prints <code>$12.00/mo</code> before exit <code>1</code>.</div>
+          <div class="scenario-controls">
+            <label>Catching Gate
+              <select data-expected="cost_check_cmd" data-hint="Unpriced resource types are caught by cost_check.py and ci_cost_gate.sh.">
+                <option value="">-- Choose Gate --</option>
+                <option value="fw_tofu_test">tofu test (modules/firewall)</option>
+                <option value="vpc_tofu_test">tofu test (modules/vpc dir.)</option>
+                <option value="opa_test_cmd">opa test .spacelift/policies</option>
+                <option value="cost_check_cmd">cost_check.py / ci_cost_gate</option>
+              </select>
+            </label>
+            <label>Actual Failure Mechanism
+              <select data-expected="fail_closed_unk" data-hint="Unknown resource types are refused rather than silently treated as $0.">
+                <option value="">-- Choose Mechanism --</option>
+                <option value="null_output_crash">source_tags null crash (33 skip)</option>
+                <option value="missing_expect">Missing expected error (4 skips)</option>
+                <option value="rego_null_true">Rego null satisfies all 3 events</option>
+                <option value="fail_closed_unk">Unknown type denied at $12.00/mo</option>
+              </select>
+            </label>
+            <label>Restore &amp; Diagnostic Lesson
+              <select data-expected="restore_cost" data-hint="Restore both main.tf and cost.json after finishing Part A and Part B.">
+                <option value="">-- Choose Lesson --</option>
+                <option value="restore_fw">restore main.tf; swap tag rule</option>
+                <option value="restore_vpc">restore variables.tf; no skips</option>
+                <option value="restore_push">restore push.rego; test branch</option>
+                <option value="restore_cost">restore main.tf plus cost.json</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. When you add an address-based SSH rule (<code>0.0.0.0/0</code>) to <code>modules/firewall/main.tf</code> and run <code>tofu test</code>, why is reading the exact error crucial?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="A single failing run stops the test file immediately and never turns an open SSH rule into a soft warning.">All 34 tests run normally and mark the address rule as a soft warning.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="outputs.tf line 28 assumes every inbound rule carries source_tags, so it crashes before the zero-inbound assertion and skips 33 tests.">outputs.tf crashes on null source_tags first and skips 33 other tests.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OpenTofu never silently rewrites source_addresses into source_tags during mocked test runs.">OpenTofu silently converts 0.0.0.0/0 into a tag rule before asserting.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Mocked tofu test executes offline without calling DigitalOcean APIs at all.">Cloud providers reject the mock SSH rule before tofu test parses HCL.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. After deleting the regex check from <code>modules/vpc/variables.tf</code>, <code>tofu test</code> reports <code>1 passed, 1 failed, 4 skipped</code>. What does <code>rejects_malformed_range ... skip</code> actually tell you?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="tofu test does not cache passing test runs from prior tofu init executions.">It passed using cached results saved during the previous tofu init run.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Skipped tests execute zero checks and prove nothing about provider validation.">It confirmed malformed CIDR blocks stay blocked by provider validation.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="rejects_malformed_range checks invalid syntax independently of the private-range regex.">It proved the remaining four tests are redundant with the regex guard.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="In OpenTofu test suites, an earlier failure stops the file, so skipped checks mean 'not run', never 'passed'.">It never executed because the earlier failure halted the test file run.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why did adding <code>propose if { input.pull_request }</code> to <code>.spacelift/policies/push.rego</code> break <code>test_push_to_another_branch_starts_nothing</code> even though non-PR fixtures set <code>"pull_request": null</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Rego treats only false and undefined as falsy, so a present JSON null satisfies input.pull_request across all fixtures.">In Rego, null is neither false nor undefined, so the expression passes.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OPA keeps JSON null as null rather than coercing it to empty strings during evaluation.">OPA automatically converts null fields into empty strings before tests.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Spacelift distinguishes branch pushes from pull requests; the bug lives inside Rego null semantics.">Spacelift treats every branch push as a pull request inside test runs.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="OPA evaluates unit test fixtures in isolation without leaking prior PR fields across tests.">push_test.rego runs policies concurrently and leaks prior PR metadata.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Why does appending an unpriced <code>digitalocean_loadbalancer</code> to <code>stacks/10-access/main.tf</code> fail <code>cost_check.py</code>, and what extra check does <code>scripts/ci_cost_gate.sh</code> add on PRs?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="cost_check.py has no hardcoded $99 fallback and never sends billing emails from local runs.">It prices load balancers at $99/mo and emails billing alerts on merges.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Unknown resource types fail both locally and in CI rather than being ignored.">It ignores unknown resources locally and blocks only remote HCL blocks.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Unrecognized types fail closed immediately, and ci_cost_gate.sh compares approved.json against base history so done phases stay locked.">It fails closed on unknown types and checks base approved.json history.</button>
+            <button class="quiz-option" type="button" data-rationale="The gate scans HCL statically via regex on every PR and cannot inspect live cloud invoices." data-correct="false">It skips HCL scanning on PRs and validates live invoices after applies.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>6. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Which lab surprised your prediction most? Write one sentence summarizing what you misunderstood—plus any follow-up questions—to capture inside your <strong>Session Handback</strong> (clipboard or GitHub Issue).
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Write the gap your prediction revealed, or ask a question before starting Phase 3 (Threat Modeling)..."></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Break-It-on-Purpose Labs:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Labs-Break-It-on-Purpose.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Labs: Break It on Purpose</a></li>
+          <li><strong>CI, Tests &amp; Cost Gate:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/CI-Tests-and-Cost-Gate.md" target="_blank" rel="noopener">Clouds-Against-Humanity — CI, Tests and the Cost Gate</a></li>
+          <li><strong>Cloud Cost Discipline:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/How-Money-Works-in-the-Cloud.md" target="_blank" rel="noopener">Clouds-Against-Humanity — How Money Works in the Cloud</a></li>
+          <li><strong>Gate Scripts &amp; Hook Tests:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/ci_cost_gate.sh" target="_blank" rel="noopener"><code>scripts/ci_cost_gate.sh</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/cost_check.py" target="_blank" rel="noopener"><code>scripts/cost_check.py</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_doppler_env.py" target="_blank" rel="noopener"><code>tests/test_doppler_env.py</code></a></li>
+          <li><strong>Phase 2 Quick Lookup:</strong> <a href="../reference/0002-iac-policy-secrets-pipeline.html">Reference Sheet 0002 — IaC, Policy &amp; Secrets Pipeline Reference</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0002 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0002 · Lab Commands &amp; Safety</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Local <code>$0</code> verification commands for all 4 core breakages (+ Lab 5):</p>
+    <pre><code>git switch -c lab
+tofu -chdir=modules/firewall test   # 34 pass
+tofu -chdir=modules/vpc test        # CIDR guard
+opa test .spacelift/policies -v     # 16 pass (v1.21.0)
+python3 -I scripts/cost_check.py --root .
+bash scripts/ci_cost_gate.sh        # PR: --base-approved
+python3 -I -m pytest tests/test_doppler_env.py -q
+git restore &lt;file&gt; &amp;&amp; git status    # clean tree!</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Diagnostic Rule:</strong> Read the exact failure line and check whether remaining tests ran or reported <code>skip</code>.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Full Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
