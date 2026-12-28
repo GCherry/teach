@@ -204,26 +204,26 @@
           <tbody>
             <tr>
               <th scope="row"><code>Mitigated</code></th>
-              <td><strong>13</strong></td>
-              <td>Control is directly visible in repository code or configuration.</td>
+              <td><strong>13</strong> (3 also flag secondary <code>UNVERIFIED:</code>)</td>
+              <td>Primary control is directly visible in repository code or configuration.</td>
               <td><code>T1</code> / <code>B1</code> zero public inbound rules in <code>modules/firewall</code>; <code>T8</code> Doppler CLI SHA-256 check; <code>T9</code> <code>cah-apt-key-check</code> key pin.</td>
             </tr>
             <tr>
-              <th scope="row"><code>Open</code> + <code>UNVERIFIED:</code></th>
-              <td><strong>20</strong> of 34 Open</td>
+              <th scope="row"><code>Open</code> + unverified</th>
+              <td><strong>17</strong> of 34 Open (7 exact <code>UNVERIFIED:</code>)</td>
               <td>Claim depends on a vendor console, host runtime, or live setting invisible to a Git clone.</td>
               <td><code>B3</code> live <code>push.rego</code> attachment; <code>B4</code> GitHub branch protection; <code>B6</code> Doppler token scope/expiry &amp; live <code>::add-mask</code>; <code>B8</code> IdP MFA.</td>
             </tr>
             <tr>
               <th scope="row"><code>Open</code> (<code>Accepted</code> text)</th>
-              <td><strong>2</strong> explicit (plus T5/T6/T10/T13)</td>
+              <td><strong>2</strong> starting <code>Accepted</code> (9 mentioning it)</td>
               <td>Team accepted residual risk. Threat Dragon v2.6.2 lacks an <code>Accepted</code> status, so elements stay red on purpose.</td>
-              <td>Connector tokens readable in Spacelift state (<code>T6</code>) or droplet <code>user_data</code> while <code>metadata_lock</code> defaults <code>false</code> (<code>T5</code>); dual-connector lockout (<code>T13</code>).</td>
+              <td><code>Threat-Model.md</code> collects <code>T5</code>, <code>T6</code>, <code>T10</code>, and <code>T13</code>: connector tokens in state/<code>user_data</code> (<code>metadata_lock</code> off) &amp; dual-connector lockout.</td>
             </tr>
             <tr>
-              <th scope="row"><code>Open</code> (missing control)</th>
-              <td><strong>12</strong> remaining Open</td>
-              <td>Known design gap with no shipped control in repository yet.</td>
+              <th scope="row"><code>Open</code> (remaining gaps)</th>
+              <td><strong>15</strong> remaining Open</td>
+              <td>Known design gap with no shipped control in repository yet (excludes 17 unverified &amp; 2 starting <code>Accepted</code>).</td>
               <td><strong>Repudiation (<code>R</code>):</strong> no droplet <code>auditd</code> shipping yet, and nothing in Git proves who pressed Confirm in Spacelift (<code>B7</code>).</td>
             </tr>
           </tbody>
@@ -447,7 +447,7 @@
           <div class="quiz-prompt">2. Even though <code>.spacelift/policies/push.rego</code> and <code>ci.yml</code> pass CI, why do trust boundaries <code>B3–B8</code> remain <code>Open</code> with <code>UNVERIFIED:</code> in the STRIDE model?</div>
           <div class="quiz-options">
             <button class="quiz-option" type="button" data-correct="true" data-rationale="A Git clone shows declared code and tests, never whether paid policies are attached, branch protection is on, or IdP MFA is enforced.">A repo clone cannot prove live vendor settings or console attachments.</button>
-            <button class="quiz-option" type="button" data-correct="false" data-rationale="push_test.rego runs strict syntax checks and 16 unit assertions on every pull request.">OPA tests skip syntax checks whenever policies evaluate pull requests.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="push_test.rego runs strict syntax checks and 24 unit tests on every pull request.">OPA tests skip syntax checks whenever policies evaluate pull requests.</button>
             <button class="quiz-option" type="button" data-correct="false" data-rationale="Branch protection persists independently of passing merges and cannot be verified solely inside ci.yml.">GitHub deletes branch protection rules after every passing merge run.</button>
             <button class="quiz-option" type="button" data-correct="false" data-rationale="Spacelift policy evaluation does not depend on reaching a cloud billing threshold.">Spacelift disables policy engines until live cloud bills exceed $25.</button>
           </div>
@@ -504,7 +504,7 @@
     </div>
     <p style="font-size: 0.86rem; color: var(--ink-muted);">Quick audit rules for <code>clouds-against-humanity.threat-dragon.json</code>:</p>
     <pre><code>14 elements · 22 one-way flows · 8 boundaries (B1-B8)
-Core counts: 13 Mitigated · 34 Open (20 UNVERIFIED:)
+Core counts: 13 Mitigated · 34 Open (17 unverified + 2 Accepted + 15 other)
 Repo-provable: B1 (firewall) &amp; B2 (permissions: {})
 Console-only:  B3-B8 stay Open (UNVERIFIED:)
 Accepted risk: Open + starts with "Accepted" (v2.6.2)
