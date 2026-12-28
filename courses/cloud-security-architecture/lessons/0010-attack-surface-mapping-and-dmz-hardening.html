@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0010: Attack Surface Mapping &amp; DMZ Hardening</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0010-attack-surface-mapping-and-dmz-hardening">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link" href="./0005-spacelift-opa-policies-and-no-local-apply.html">Lesson 0005</a>
+        <a class="nav-link" href="./0006-doppler-secrets-and-zero-credential-repos.html">Lesson 0006</a>
+        <a class="nav-link" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html">Lesson 0007</a>
+        <a class="nav-link" href="./0008-trust-boundaries-and-stride-on-real-infra.html">Lesson 0008</a>
+        <a class="nav-link" href="./0009-attacker-lens-mitre-attack-and-mitre-atlas.html">Lesson 0009</a>
+        <a class="nav-link active" href="./0010-attack-surface-mapping-and-dmz-hardening.html">Lesson 0010</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Lessons 0008–0009 mapped STRIDE, ATT&amp;CK, and ATLAS across <code>B1–B8</code> and <code>AB1–AB5</code>. Focus now: <strong>operationalizing <code>list → shrink → measure</code>, exposing unmodeled outbound egress, and auditing the unapplied <code>50-edge</code> DMZ</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 3 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="./0008-trust-boundaries-and-stride-on-real-infra.html"><span>0008 · Trust Boundaries &amp; STRIDE</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item" href="./0009-attacker-lens-mitre-attack-and-mitre-atlas.html"><span>0009 · ATT&amp;CK &amp; ATLAS Lens</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0010-attack-surface-mapping-and-dmz-hardening.html"><span>0010 · Attack Surface &amp; DMZ</span><span class="pill">Active</span></a></li>
+          <li><a class="lesson-item" href="../reference/0003-stride-attack-atlas-boundary-checklist.html"><span>Ref 0003 · Boundary Checklist</span><span class="pill">Ready</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 3 · Lesson 0010 · Threat Modeling &amp; Attack Surface</p>
+        <h1>Attack Surface Mapping &amp; DMZ Hardening</h1>
+        <p class="lead">
+          A clean threat diagram still misses real exposure when you forget IPv6, leave instance metadata readable, or ignore outbound traffic.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Attack-Surface-List-Shrink-Measure.md" target="_blank" rel="noopener">Attack Surface: List, Shrink, Measure</a>
+          and <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/The-DMZ-and-Hardening-a-Host-That-Faces-the-Internet.md" target="_blank" rel="noopener">The DMZ and Hardening a Host That Faces the Internet</a>,
+          CAH closes Phase 3 with one repeatable habit: inventory every way in or out, cut what you do not need, then prove from outside and CI what remains.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            Phase 3 of <a href="../MISSION.md">MISSION.md</a> ends by pairing internal zero-inbound connectors against the far stricter controls required on an internet-facing DMZ.
+            Keep <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Reference Sheet 0003</a> open to tie these concrete checks back to <code>B1–B8</code>.
+          </p>
+        </div>
+
+        <h2>1. List → Shrink → Measure (Six Categories + One Hidden)</h2>
+        <p>
+          An attack surface is every path an attacker can use to get in <em>or</em> move something out. Counting only open ports misses how most real breaches start: stolen credentials, forgotten cloud roles, or unpinned dependencies. CAH lists <strong>six categories</strong> plus a <strong>hidden seventh</strong> that sits inside every droplet:
+        </p>
+        <ol>
+          <li><strong>Inbound ports:</strong> cloud firewall, host firewall, and every listening socket. Say <em>"zero inbound from the internet, with one tag-scoped TCP <code>22</code> rule between connectors"</em>—not the imprecise shorthand <em>"zero inbound"</em>.</li>
+          <li><strong>Public addresses:</strong> every IPv4, load balancer, DNS name, and <strong>IPv6</strong> address. Every DigitalOcean droplet gets a mandatory public IPv4, so CAH proves nothing answers on it and keeps IPv6 disabled via <code>tests/test_ipv6_closed.py</code> (a forgotten IPv6 rule bypasses an IPv4-only denial).</li>
+          <li><strong>Accounts:</strong> host logins (connectors use key-only <code>cah-admin</code> with no stock <code>ubuntu</code> user) and service accounts across DigitalOcean, Twingate, Doppler, Spacelift, and GitHub.</li>
+          <li><strong>Keys &amp; tokens:</strong> scope, storage home, and expiry (read-only 90-day Doppler token in Spacelift, connector tokens, write tokens).</li>
+          <li><strong>Dependencies:</strong> SHA-pinned GitHub Actions, SHA-256-verified Doppler CLI, pinned apt repository key, and OS mirrors.</li>
+          <li><strong>People:</strong> whoever can approve plans or read secrets—their laptop, phone, and habits stay in scope even when off-repo.</li>
+          <li><strong>Hidden 7th — what answers inside the host:</strong> the cloud metadata service at <code>169.254.169.254</code> serves first-boot <code>user_data</code> (including connector tokens) to any local process. Saying <em>"no metadata endpoint"</em> is inaccurate; the accurate claim is <em>"it exists on every droplet, and <code>metadata_lock</code> is off by default and untested today."</em></li>
+        </ol>
+
+        <h3>The Port-Move Rule &amp; Honest Measurement</h3>
+        <p>
+          Moving SSH from port <code>22</code> to <code>22222</code> does <strong>not</strong> protect a host—it leaves the exact same door open. In CAH's local <code>$0</code> checks, <code>ss -tuln</code> lists every listening socket on your machine, and <code>door.py</code> binds one loopback listener on <code>127.0.0.1</code> and scans <code>101</code> neighboring ports to prove discovery takes milliseconds before closing the listener and re-testing. Only two honest non-protection reasons exist for changing a port: <strong>quieter event streams</strong> (less automated port-22 noise) or <strong>freeing port <code>22</code> for a honeypot</strong>.
+        </p>
+        <p>
+          To measure external exposure without risking unintended scans, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/zero_ports_check.py" target="_blank" rel="noopener"><code>scripts/zero_ports_check.py</code></a> enforces three hard rules:
+        </p>
+        <ul>
+          <li><strong>Refuses manual IP arguments:</strong> targets come exclusively from the DigitalOcean API by matching the project name, exact <code>cah-baseline-*</code> tag (<code>--region</code> or <code>resource_key</code>), and <code>--expect-connectors N</code> (<code>N &gt;= 1</code>), failing closed if any droplet carries a public or reserved IPv6 address.</li>
+          <li><strong>TCP <code>1–65535</code> exit semantics:</strong> exit <code>0</code> means every port timed out; exit <code>1</code> means something answered (a TCP refusal still counts as an answer); exit <code>2</code> means a local, socket, or discovery fault.</li>
+          <li><strong>Explicit limits of exit <code>0</code>:</strong> <em>TCP only</em> (UDP silence only proves open or filtered), <em>one network vantage point</em>, <em>one point in time</em>, and <em>zero visibility inside the host</em> (cannot detect <code>169.254.169.254</code>, stolen tokens, or human access).</li>
+        </ul>
+
+        <h2>2. Unmodeled Outbound Egress &amp; Internal vs. Public DMZ</h2>
+        <p>
+          CAH's own <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/README.md" target="_blank" rel="noopener">threat-model directory</a> flags an explicit unmodeled gap: <strong>outbound egress from Twingate connectors is open to any address on multiple TCP ports plus all UDP.</strong> In <code>stacks/10-access/main.tf</code>, <code>extra_outbound_rules</code> opens TCP <code>30000–31000</code> (Twingate relays) and <strong>UDP <code>1–65535</code></strong> (peer-to-peer NAT traversal) alongside DNS, HTTP, HTTPS, and NTP (<code>53</code>, <code>80</code>, <code>443</code>, <code>123</code>). Inbound stays deny-all from the internet, yet once a process executes inside a host, wide egress becomes the exfiltration and command-and-control half people forget.
+        </p>
+        <p>
+          That contrast sharpens completely when comparing today's private connector enclave against CAH's <strong>public DMZ edge</strong> (<a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/50-edge" target="_blank" rel="noopener"><code>stacks/50-edge</code></a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/modules/edge-host" target="_blank" rel="noopener"><code>modules/edge-host</code></a>). The edge is <strong>built, disabled, and unapplied</strong>: <code>edge_enabled</code> defaults to <code>false</code> (<code>nullable = false</code>), every resource uses <code>count = local.on</code>, <code>cost.json</code> lists <code>resources: []</code> with <code>edge_network_approved: false</code>, and <code>50-edge</code> is absent from <code>.spacelift/config.yml</code>.
+        </p>
+      </div>
+
+      <div class="table-wrap prose-wide" tabindex="0" role="region" aria-label="Comparison of internal zero-inbound connector stack versus disabled public DMZ edge stack">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Control Layer</th>
+              <th scope="col">Internal Connector (<code>stacks/10-access</code>)</th>
+              <th scope="col">Public DMZ Edge (<code>stacks/50-edge</code> · Disabled)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Isolation &amp; VPC</th>
+              <td>Core VPC with tag-scoped connector firewall; no internet inbound.</td>
+              <td>Separate VPC, no peering, no shared tags or Doppler config, non-overlapping CIDRs (unapplied).</td>
+            </tr>
+            <tr>
+              <th scope="row">Inbound Rules</th>
+              <td>Zero from internet; tag-scoped TCP <code>22</code> between connectors only.</td>
+              <td>IPv4-only TCP <code>4242</code> (<code>reticulum_port</code>) and <code>8883</code> (MQTT); <code>i2pd</code> and <code>iperf3</code> (<code>5201</code>) stay closed.</td>
+            </tr>
+            <tr>
+              <th scope="row">Outbound Egress</th>
+              <td>Baseline <code>53/80/443/123</code> plus <strong>unmodeled TCP <code>30000–31000</code> &amp; UDP <code>1–65535</code></strong>.</td>
+              <td>Cloud layer allows TCP <code>443/80/53</code> &amp; UDP <code>53/123</code> (widens when <code>i2pd</code> arrives). Per-user host egress is proposal only; <code>root</code> bypasses per-user rules.</td>
+            </tr>
+            <tr>
+              <th scope="row">Admin &amp; Recovery</th>
+              <td>Key-only <code>cah-admin</code> (no stock <code>ubuntu</code>, no password login).</td>
+              <td><strong>Zero SSH, zero admin user:</strong> <code>ssh.service</code> &amp; <code>ssh.socket</code> disabled/masked, <code>passwd -l root</code>. Rebuild to recover; DO root email &amp; web console unverified (<code>#248</code>).</td>
+            </tr>
+            <tr>
+              <th scope="row">Host Firewall &amp; IMDS</th>
+              <td><code>metadata_lock</code> opt-in (off by default, untested).</td>
+              <td><code>inet cah_host</code> (<code>policy drop</code> on input, mirroring Cloud Firewall); <code>inet cah_metadata</code> rejects <code>169.254.169.254</code> except <code>root</code>/<code>do-agent</code> (in template, <strong>no test names it yet</strong>).</td>
+            </tr>
+            <tr>
+              <th scope="row">Packages &amp; Reboots</th>
+              <td>Twingate connector + pinned apt key check + staggered updates.</td>
+              <td>3 OS packages only (<code>unattended-upgrades</code>, <code>chrony</code>, <code>nftables</code>), zero daemons on boot; staggered <code>America/New_York</code> slots <code>01:00–03:00</code> (<code>reticulum</code>, <code>lxmd</code>, <code>i2pd</code>, <code>mosquitto</code>, <code>iperf3</code>).</td>
+            </tr>
+            <tr>
+              <th scope="row">Caps, Telemetry &amp; Alerts</th>
+              <td>Opt-in shipping; <code>$10/$25</code> billing alerts off-repo (<code>UNVERIFIED:</code>).</td>
+              <td>Open Reticulum rate-cap blocker; no service sandboxes yet; zero off-host event shipping today (write-only, size-limited, authenticated relay is design only; treat public-host events as untrusted data).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <h3>Signal vs. Noise on an Immutable DMZ</h3>
+        <p>
+          If the only copy of an audit trail lives on a compromised DMZ host, the attacker can edit or wipe it. CAH's <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DMZ-Hardening-Checklist.md" target="_blank" rel="noopener">DMZ Hardening Checklist</a> splits noisy internet background from true breach signals:
+        </p>
+        <ul>
+          <li><strong>Alert (actionable):</strong> any login of any kind (means the zero-SSH design was bypassed), changes to firewall/update/account files, a new outbound destination from a daemon that had none, a missing <code>inet cah_host</code> table, a missed scheduled rebuild, or storage/transfer nearing an <code>80%</code> cap (thresholds unmeasured).</li>
+          <li><strong>Noise (count and graph, do not wake responders):</strong> internet port scans or failed connections against closed ports.</li>
+          <li><strong>Calendar check (not an automated alert):</strong> provider abuse notices require a human reading the abuse inbox on a schedule.</li>
+        </ul>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 252" width="100%" height="auto" role="img" aria-label="Side-by-side architecture map contrasting stacks/10-access private connector against disabled stacks/50-edge public DMZ with unmodeled outbound egress and list shrink measure bar" xmlns="http://www.w3.org/2000/svg" style="display: block; font-family: var(--font-sans);">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)" />
+            </marker>
+          </defs>
+
+          <!-- Left: 10-access -->
+          <rect x="12" y="14" width="434" height="162" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="26" y="34" font-size="10.4" font-weight="700" letter-spacing="0.05em" fill="var(--accent-ink)">INTERNAL CONNECTOR — stacks/10-access (ACTIVE DESIGN)</text>
+
+          <rect x="26" y="46" width="194" height="62" rx="5" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="36" y="64" font-size="10.0" font-weight="700" fill="var(--ok)">Inbound: Zero from Internet</text>
+          <text x="36" y="79" font-size="8.8" fill="var(--ink-muted)">Tag-scoped TCP 22 peer SSH</text>
+          <text x="36" y="92" font-size="8.8" fill="var(--ink-muted)">cah-admin key-only · IPv6 off</text>
+          <text x="36" y="103" font-size="8.2" fill="var(--amber)">IMDS lock off &amp; untested (T5)</text>
+
+          <rect x="238" y="46" width="194" height="62" rx="5" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.2" />
+          <text x="248" y="64" font-size="10.0" font-weight="700" fill="var(--bad)">Unmodeled Egress Gap</text>
+          <text x="248" y="79" font-size="8.8" fill="var(--ink-muted)">TCP 30000-31000 (relays)</text>
+          <text x="248" y="92" font-size="8.8" fill="var(--ink-muted)">ALL UDP 1-65535 (P2P NAT)</text>
+          <text x="248" y="103" font-size="8.2" fill="var(--bad)">Not in Threat Dragon model</text>
+
+          <line x1="220" y1="77" x2="235" y2="77" stroke="var(--bad)" stroke-width="1.5" marker-end="url(#arrow-bad)" />
+
+          <rect x="26" y="120" width="406" height="42" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.1" />
+          <text x="36" y="137" font-size="9.4" font-weight="700" fill="var(--ink)">Measured by: scripts/zero_ports_check.py + tests/test_ipv6_closed.py</text>
+          <text x="36" y="151" font-size="8.6" fill="var(--ink-muted)">API discovery only · TCP 1-65535 · exit 0 != UDP / inside host / time</text>
+
+          <!-- Separation Gap -->
+          <line x1="460" y1="22" x2="460" y2="170" stroke="var(--bad)" stroke-width="1.6" stroke-dasharray="5 4" />
+          <text x="460" y="188" text-anchor="middle" font-size="8.0" font-weight="700" fill="var(--bad)">NO PEERING / TAG / SECRET</text>
+
+          <!-- Right: 50-edge -->
+          <rect x="474" y="14" width="434" height="162" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+          <text x="488" y="34" font-size="10.4" font-weight="700" letter-spacing="0.05em" fill="var(--accent-ink)">PUBLIC DMZ EDGE — stacks/50-edge (DISABLED / UNAPPLIED)</text>
+
+          <rect x="488" y="46" width="194" height="62" rx="5" fill="var(--svg-card)" stroke="var(--accent-ink)" stroke-width="1.2" />
+          <text x="498" y="64" font-size="10.0" font-weight="700" fill="var(--accent-ink)">Public IPv4: 4242 &amp; 8883</text>
+          <text x="498" y="79" font-size="8.8" fill="var(--ink-muted)">i2pd / iperf3 (5201) closed</text>
+          <text x="498" y="92" font-size="8.8" fill="var(--ink-muted)">inet cah_host: input DROP</text>
+          <text x="498" y="103" font-size="8.2" fill="var(--ok)">3 OS pkgs · 0 boot daemons</text>
+
+          <rect x="700" y="46" width="194" height="62" rx="5" fill="var(--svg-card)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="710" y="64" font-size="10.0" font-weight="700" fill="var(--amber)">Zero SSH · Open Design</text>
+          <text x="710" y="79" font-size="8.8" fill="var(--ink-muted)">sshd masked · root locked</text>
+          <text x="710" y="92" font-size="8.8" fill="var(--ink-muted)">#248 console/email unverified</text>
+          <text x="710" y="103" font-size="8.2" fill="var(--amber)">IMDS lock has 0 named tests</text>
+
+          <line x1="682" y1="77" x2="697" y2="77" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+
+          <rect x="488" y="120" width="406" height="42" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.1" />
+          <text x="498" y="137" font-size="9.4" font-weight="700" fill="var(--ink)">Staggered reboots 01:00–03:00 ET · edge_enabled = false (cost.json [])</text>
+          <text x="498" y="151" font-size="8.6" fill="var(--ink-muted)">Write-only off-host relay &amp; Reticulum rate cap still design / open blocker</text>
+
+          <!-- Bottom bar: list -> shrink -> measure -->
+          <rect x="12" y="194" width="896" height="46" rx="7" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="28" y="213" font-size="9.8" font-weight="700" fill="var(--accent-ink)">HABIT: LIST → SHRINK → MEASURE</text>
+          <text x="28" y="229" font-size="8.8" fill="var(--ink-muted)">1. List 6+1 (ports, IPv4/v6, accounts, keys, deps, people, IMDS)  →  2. Shrink (remove doors, isolate VPCs, drop egress)  →  3. Measure (CI + external TCP + audit relay)</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Internal connectors keep zero internet inbound while carrying wide unmodeled outbound egress; the disabled <code>50-edge</code> DMZ removes SSH completely and isolates its VPC, yet leaves egress, rate caps, and off-host event shipping incomplete.
+        </div>
+      </div>
+
+      <div class="prose">
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0010-pred-port-move-dmz">
+          <div class="callout-title">Prediction Lab · Port Moves, Exit 0, and Local-Only Disk Records</div>
+          <div class="prediction-meta">
+            <span>$0 Attack-Surface Drill</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            An engineer enables a public DMZ droplet and makes three claims: (1) <em>"SSH is safe because I moved <code>sshd</code> to port <code>22222</code>,"</em> (2) <em>"<code>zero_ports_check.py</code> returned exit <code>0</code> last month, so UDP and <code>169.254.169.254</code> are locked,"</em> and (3) <em>"breach forensics are covered because events stay on the droplet disk."</em>
+            Before revealing, predict exactly why each claim fails—and name the real control for each.
+          </p>
+          <textarea class="notes-area" aria-label="Prediction input for port moves, zero_ports_check exit 0 limits, and local-only DMZ records" data-prediction-input placeholder="Predict why (1) port 22222 fails, (2) exit 0 misses UDP/IMDS/time, and (3) local disk records fail on a compromised DMZ..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. Port <code>22222</code> fails the port-move rule:</strong> moving a listener leaves the door reachable to scanners and only cuts default-port noise (or frees port <code>22</code> for a honeypot). Real hardening removes SSH entirely on the DMZ (masked <code>ssh.service</code>/<code>ssh.socket</code>, locked <code>root</code>, rebuild to recover).
+            </p>
+            <p>
+              <strong>2. Exit <code>0</code> proves only TCP silence from one network at one moment:</strong> it cannot test UDP (silence means open or filtered), cannot detect changes after last month, and sees zero inside-host risk like <code>169.254.169.254</code> or stolen tokens. Use <code>tests/test_ipv6_closed.py</code> plus a tested <code>inet cah_metadata</code> lock inside the host.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>3. Local-only records fail assume-breach forensics:</strong> an attacker inside a compromised DMZ can edit or erase local files. Ship events off-host to a write-only, size-limited, authenticated relay—and treat every public-host record as untrusted data.
+            </p>
+          </div>
+        </div>
+
+        <h2>3. Practice 1: Attack-Surface Shrinker Drill</h2>
+        <p>
+          Audit each inventory finding below by selecting its <strong>Surface Dimension</strong>, the <strong>Vulnerability / Blind Spot</strong>, and the <strong>Strongest Engineering Fix</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Attack-Surface Shrinker Drill (4 Scenarios)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Audit</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Moving sshd to port 22222 is obscurity, not protection—the door stays open. On CAH's DMZ, ssh.service and ssh.socket are disabled/masked and recovery happens by rebuilding the host.">
+          <div class="scenario-title">Scenario A: DMZ host runs <code>sshd</code> on port <code>22222</code> instead of port <code>22</code></div>
+          <div class="scenario-desc">An operator claims the internet-facing box is safe because automated bots only probe default port <code>22</code>.</div>
+          <div class="scenario-controls">
+            <label>Surface Dimension
+              <select data-expected="inbound" data-hint="An active SSH daemon on any port belongs to the inbound TCP listener surface.">
+                <option value="">-- Choose Dimension --</option>
+                <option value="inbound">Inbound TCP listener</option>
+                <option value="ipv6">Public IPv6 exposure</option>
+                <option value="inside">Inside-host metadata</option>
+                <option value="egress">Outbound &amp; audit gap</option>
+              </select>
+            </label>
+            <label>Vulnerability / Blind Spot
+              <select data-expected="obscurity" data-hint="Changing port numbers leaves the exact same listener intact; scanners still find it.">
+                <option value="">-- Choose Blind Spot --</option>
+                <option value="obscurity">Obscurity, door intact</option>
+                <option value="dualstack">IPv6 bypasses v4 rules</option>
+                <option value="imds_tok">Local user reads token</option>
+                <option value="tamper">Egress + editable disk</option>
+              </select>
+            </label>
+            <label>Strongest Engineering Fix
+              <select data-expected="mask_ssh" data-hint="Remove SSH completely on the DMZ (disable/mask sshd, lock root) and rebuild to recover.">
+                <option value="">-- Choose Fix --</option>
+                <option value="mask_ssh">Mask sshd, rebuild host</option>
+                <option value="deny_v6">CI check keeps IPv6 off</option>
+                <option value="meta_lock">Lock IMDS + add CI test</option>
+                <option value="relay">Egress cap + relay copy</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="A forgotten IPv6 address bypasses IPv4-only firewalls. CAH keeps IPv6 off with tests/test_ipv6_closed.py and fails zero_ports_check.py if any public or reserved IPv6 exists.">
+          <div class="scenario-title">Scenario B: Untracked public IPv6 address appears on a droplet with IPv4-only rules</div>
+          <div class="scenario-desc">Cloud firewall rules specify only <code>0.0.0.0/0</code>, while the droplet carries an active IPv6 interface.</div>
+          <div class="scenario-controls">
+            <label>Surface Dimension
+              <select data-expected="ipv6" data-hint="An unmonitored public IPv6 interface expands the public address surface.">
+                <option value="">-- Choose Dimension --</option>
+                <option value="inbound">Inbound TCP listener</option>
+                <option value="ipv6">Public IPv6 exposure</option>
+                <option value="inside">Inside-host metadata</option>
+                <option value="egress">Outbound &amp; audit gap</option>
+              </select>
+            </label>
+            <label>Vulnerability / Blind Spot
+              <select data-expected="dualstack" data-hint="IPv4-only firewall blocks leave IPv6 paths wide open.">
+                <option value="">-- Choose Blind Spot --</option>
+                <option value="obscurity">Obscurity, door intact</option>
+                <option value="dualstack">IPv6 bypasses v4 rules</option>
+                <option value="imds_tok">Local user reads token</option>
+                <option value="tamper">Egress + editable disk</option>
+              </select>
+            </label>
+            <label>Strongest Engineering Fix
+              <select data-expected="deny_v6" data-hint="Enforce IPv6 disabled in OpenTofu/CI via tests/test_ipv6_closed.py and API checks.">
+                <option value="">-- Choose Fix --</option>
+                <option value="mask_ssh">Mask sshd, rebuild host</option>
+                <option value="deny_v6">CI check keeps IPv6 off</option>
+                <option value="meta_lock">Lock IMDS + add CI test</option>
+                <option value="relay">Egress cap + relay copy</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="169.254.169.254 serves first-boot user_data—including tokens—to any local process. Enable inet cah_metadata (root and do-agent only) and add a named CI test because edge-host has none yet.">
+          <div class="scenario-title">Scenario C: Unprivileged daemon queries <code>169.254.169.254</code> and reads <code>user_data</code></div>
+          <div class="scenario-desc">External TCP scans report exit <code>0</code>, yet a compromised service pulls boot tokens straight from inside the host.</div>
+          <div class="scenario-controls">
+            <label>Surface Dimension
+              <select data-expected="inside" data-hint="The metadata endpoint is the hidden seventh category answering inside the host.">
+                <option value="">-- Choose Dimension --</option>
+                <option value="inbound">Inbound TCP listener</option>
+                <option value="ipv6">Public IPv6 exposure</option>
+                <option value="inside">Inside-host metadata</option>
+                <option value="egress">Outbound &amp; audit gap</option>
+              </select>
+            </label>
+            <label>Vulnerability / Blind Spot
+              <select data-expected="imds_tok" data-hint="Without UID filtering, any local process reads first-boot configuration and tokens.">
+                <option value="">-- Choose Blind Spot --</option>
+                <option value="obscurity">Obscurity, door intact</option>
+                <option value="dualstack">IPv6 bypasses v4 rules</option>
+                <option value="imds_tok">Local user reads token</option>
+                <option value="tamper">Egress + editable disk</option>
+              </select>
+            </label>
+            <label>Strongest Engineering Fix
+              <select data-expected="meta_lock" data-hint="Enforce inet cah_metadata for non-root/non-do-agent UIDs and add an explicit CI test.">
+                <option value="">-- Choose Fix --</option>
+                <option value="mask_ssh">Mask sshd, rebuild host</option>
+                <option value="deny_v6">CI check keeps IPv6 off</option>
+                <option value="meta_lock">Lock IMDS + add CI test</option>
+                <option value="relay">Egress cap + relay copy</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Open egress lets a breached daemon phone home while local-only disk storage lets it wipe evidence. Restrict outbound destinations deliberately and stream events off-host to a write-only relay.">
+          <div class="scenario-title">Scenario D: Breached DMZ daemon sends data out and erases local <code>/var</code> records</div>
+          <div class="scenario-desc"><code>inet cah_host</code> only filters input, and events never leave the public droplet before an attacker edits them.</div>
+          <div class="scenario-controls">
+            <label>Surface Dimension
+              <select data-expected="egress" data-hint="Unrestricted outbound paths and editable local records belong to the outbound and audit gap.">
+                <option value="">-- Choose Dimension --</option>
+                <option value="inbound">Inbound TCP listener</option>
+                <option value="ipv6">Public IPv6 exposure</option>
+                <option value="inside">Inside-host metadata</option>
+                <option value="egress">Outbound &amp; audit gap</option>
+              </select>
+            </label>
+            <label>Vulnerability / Blind Spot
+              <select data-expected="tamper" data-hint="Wide egress enables exfiltration while local-only files let an attacker rewrite history.">
+                <option value="">-- Choose Blind Spot --</option>
+                <option value="obscurity">Obscurity, door intact</option>
+                <option value="dualstack">IPv6 bypasses v4 rules</option>
+                <option value="imds_tok">Local user reads token</option>
+                <option value="tamper">Egress + editable disk</option>
+              </select>
+            </label>
+            <label>Strongest Engineering Fix
+              <select data-expected="relay" data-hint="Tighten outbound rules and copy events off-host to a write-only, size-limited relay.">
+                <option value="">-- Choose Fix --</option>
+                <option value="mask_ssh">Mask sshd, rebuild host</option>
+                <option value="deny_v6">CI check keeps IPv6 off</option>
+                <option value="meta_lock">Lock IMDS + add CI test</option>
+                <option value="relay">Egress cap + relay copy</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>4. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Reference Sheet 0003</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Under CAH's port-move rule, what does shifting SSH from port <code>22</code> to <code>22222</code> actually achieve?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Full-range scanners sweep TCP 1–65535 quickly; moving ports never stops brute-force discovery.">Moving SSH stops brute-force scans from ever reaching the server.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Authentication settings live in sshd_config, never in the TCP port number.">High ports disable root authentication and enforce SSH keys only.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="CAH's door.py proves a 101-port scan locates an adjacent listener immediately.">Port 22222 hides the service from full TCP 1-65535 port scanners.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="The listener remains reachable; the only honest uses are quieter event streams or freeing port 22 for a honeypot.">It leaves the door open; use it only for quieter noise or decoys.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. How does <code>scripts/zero_ports_check.py</code> prevent misuse, and what does exit <code>0</code> actually prove?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="The script refuses manual IP arguments and scans TCP only—never UDP.">It accepts any IP address and proves both TCP and UDP stay quiet.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Targets come exclusively from DO API tag/project discovery, and exit 0 covers TCP only from one vantage at one moment.">It pulls project IPs via API; exit 0 is TCP, one spot, this time.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="External TCP scans cannot see inside-host metadata services, tokens, or people.">It runs inside each droplet to verify IMDS locks and agent keys.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Any public or reserved IPv6 fails discovery, and a TCP refusal counts as exit 1.">It skips IPv6 checks and treats TCP refusal replies as exit zero.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why does CAH's disabled <code>stacks/50-edge</code> DMZ disable and mask <code>sshd</code> completely, and what open question remains?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Zero SSH removes remote login pivots and makes rebuilds the recovery path; DO root email and web console remain unverified (#248).">No login path cuts pivot risk; rebuilds recover, #248 stays open.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DigitalOcean allows SSH on VPC droplets; removing SSH is CAH's explicit DMZ design choice.">DigitalOcean forbids SSH keys on any VPC that uses reserved IPs.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Masking sshd leaves provider console and emailed root credentials unverified until tested in #248.">Masking sshd proves console access and root emails are disabled.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Stopping sshd only closes inbound SSH; outbound UDP rules are controlled separately by firewalls.">Stopping sshd automatically blocks all outbound UDP connections.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Why are input-only firewalls and local-only disk records insufficient on an internet-facing DMZ?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="CAH explicitly warns that a root compromise bypasses per-user outbound host rules.">Per-user egress rules stop a root attacker from sending data out.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="An attacker with control over the host can modify or delete files stored solely on local disk.">Local disk records suffice because public hosts cannot alter /var.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Wide egress allows exfiltration/C2, and local records can be erased—hence deliberate egress and write-only off-host relays.">An attacker can rewrite local files or use egress to exfiltrate.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Stateful firewalls permit replies and separate inbound from outbound rules.">Inbound firewalls drop replies and block all daemon outbound use.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" aria-label="Follow-up questions for Lesson 0010 Session Handback" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How would you add a CI unit test asserting inet cah_metadata blocks non-root UIDs in modules/edge-host/cloud-init.yaml.tftpl?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Attack Surface Method &amp; Layer Map:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Attack-Surface-List-Shrink-Measure.md" target="_blank" rel="noopener">List, Shrink, Measure</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Attack-Surface-Map-Layer-by-Layer.md" target="_blank" rel="noopener">Attack Surface Map Layer by Layer</a></li>
+          <li><strong>DMZ Hardening &amp; Print Checklist:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/The-DMZ-and-Hardening-a-Host-That-Faces-the-Internet.md" target="_blank" rel="noopener">The DMZ and Hardening a Host</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/DMZ-Hardening-Checklist.md" target="_blank" rel="noopener">DMZ Hardening Checklist</a></li>
+          <li><strong>Edge Code &amp; Guards:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/stacks/50-edge" target="_blank" rel="noopener"><code>stacks/50-edge</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/modules/edge-host" target="_blank" rel="noopener"><code>modules/edge-host</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/zero_ports_check.py" target="_blank" rel="noopener"><code>scripts/zero_ports_check.py</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_ipv6_closed.py" target="_blank" rel="noopener"><code>tests/test_ipv6_closed.py</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_edge_stack.py" target="_blank" rel="noopener"><code>tests/test_edge_stack.py</code></a></li>
+          <li><strong>Phase 3 Quick Lookup:</strong> <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Reference Sheet 0003 — STRIDE, ATT&amp;CK &amp; ATLAS Boundary Checklist</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0003 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0003 · Surface &amp; DMZ Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Quick audit cheats &amp; measurement exit codes:</p>
+    <pre><code>Categories:  6 (ports, IPs/v6, accts, keys, deps, people)
+             + 1 hidden inside host (169.254.169.254 IMDS)
+Port-move:   Obscurity != protection (door.py 101 ports)
+Scan exits:  0=TCP timeout | 1=answered/refused | 2=fault
+50-edge:     edge_enabled=false | no SSH | #248 open
+             inet cah_host DROP | IMDS lock untested</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Alert vs. Noise:</strong> Alert on any login, firewall/account edit, new daemon egress, missing <code>inet cah_host</code>, or missed rebuild. Count &amp; graph closed-port scans instead of waking responders.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Open Full Reference Sheet 0003</a>
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
