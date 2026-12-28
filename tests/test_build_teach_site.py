@@ -116,6 +116,23 @@ class BuildTeachSiteTests(unittest.TestCase):
             self.assertIn('href="courses/cloud-security-architecture/index.html"', portal_html)
             self.assertEqual((course / "MISSION.md").read_text(encoding="utf-8"), mission_src)
 
+    def test_html_title_with_entity_does_not_double_escape(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            out = Path(tmp) / "dist"
+            self._seed_course(root, "cloud-security-architecture", "Zero-Trust Cloud Security Architecture")
+            ref_path = root / "courses" / "cloud-security-architecture" / "reference" / "0003-boundaries.html"
+            ref_path.write_text(
+                "<html><body><h1>STRIDE, MITRE ATT&amp;CK, and MITRE ATLAS Boundary Checklist</h1></body></html>",
+                encoding="utf-8",
+            )
+
+            BUILD_MOD.build_site(root, out)
+
+            course_index = (out / "courses" / "cloud-security-architecture" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("STRIDE, MITRE ATT&amp;CK, and MITRE ATLAS Boundary Checklist", course_index)
+            self.assertNotIn("&amp;amp;", course_index)
+
 
 if __name__ == "__main__":
     unittest.main()

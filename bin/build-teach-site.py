@@ -175,7 +175,7 @@ def _extract_html_title(html_path: Path) -> str:
     text = html_path.read_text(encoding="utf-8")
     m = re.search(r"<h1[^>]*>(.*?)</h1>", text, re.IGNORECASE | re.DOTALL)
     if m:
-        return re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        return html.unescape(re.sub(r"<[^>]+>", "", m.group(1)).strip())
     return html_path.stem
 
 
