@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0008: Trust Boundaries &amp; STRIDE on Real Infra</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0008-trust-boundaries-and-stride-on-real-infra">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html">← Lesson 0007</a>
+        <a class="nav-link active" href="./0008-trust-boundaries-and-stride-on-real-infra.html">Lesson 0008</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and threat modeling at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Phase 2 verified IaC, OPA, secrets, and CI gates locally. Phase 3 starts now: <strong>mapping trust boundaries <code>B1–B8</code> with STRIDE and refusing to mark uninspected vendor settings <code>Mitigated</code></strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 3 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html"><span>0007 · Break-It CI Lab (P2)</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0008-trust-boundaries-and-stride-on-real-infra.html"><span>0008 · Trust Boundaries &amp; STRIDE</span><span class="pill">Active</span></a></li>
+          <li><a class="lesson-item" href="../reference/0003-stride-attack-atlas-boundary-checklist.html"><span>Ref 0003 · Boundary Checklist</span><span class="pill">Ready</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 3 · Lesson 0008 · Threat Modeling &amp; Attack Surface</p>
+        <h1>Trust Boundaries and STRIDE on Real Infra</h1>
+        <p class="lead">
+          A threat model made of beliefs is a story; a threat model tied to files, console checks, and explicit unknowns is an engineering artifact.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity" target="_blank" rel="noopener">ChiefGyk3D/Clouds-Against-Humanity</a>,
+          the OWASP Threat Dragon STRIDE model maps trust boundaries <code>B1–B8</code> onto real CI, Spacelift, Doppler, Twingate, and DigitalOcean flows—and refuses to call a vendor setting <code>Mitigated</code> from Git alone.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            In <a href="../MISSION.md">MISSION.md</a>, Phase 3 requires auditing real trust boundaries with <code>Mitigated</code> / <code>Open</code> / <code>UNVERIFIED:</code> evidence rigor.
+            Pair this unit with <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Reference Sheet 0003</a> before Lesson 0009 shifts to the attacker lens (MITRE ATT&amp;CK and MITRE ATLAS).
+          </p>
+        </div>
+
+        <h2>1. Start from Assets and Positions (<code>A1–A4</code>), Not Tools</h2>
+        <p>
+          Before drawing boxes, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Model-Exercise.md" target="_blank" rel="noopener">Threat Model Exercise</a> starts with two questions: <em>what could be misused, stolen, run up, or lost</em> (8 assets), and <em>where does an attacker stand</em> (4 positions)?
+        </p>
+        <ul>
+          <li><strong>8 assets:</strong> DigitalOcean write token, Twingate API token, Doppler service token, Twingate connector tokens, OpenTofu state in Spacelift, connector droplets, <strong>the pipeline itself</strong> (whoever changes CI or hooks controls what runs beside secrets), and operator identity in a public repository.</li>
+          <li><strong>4 attacker positions:</strong> <strong><code>A1</code></strong> (internet scanner with no account), <strong><code>A2</code></strong> (fork or outside pull-request proposer), <strong><code>A3</code></strong> (anyone able to push or merge to <code>main</code>), and <strong><code>A4</code></strong> (holder of a stolen credential or shell on a host).</li>
+          <li><strong>Exact Threat Dragon geometry (<code>clouds-against-humanity.threat-dragon.json</code>):</strong> <strong>14 elements</strong> (4 actors including <em>Upstream publishers</em> for pinned Actions, Doppler CLI, and Twingate apt packages; 7 processes splitting Spacelift into <strong>proposed run</strong> and <strong>tracked run</strong>; 3 data stores), <strong>22 one-way labeled flows</strong> (the connector link is two opposite arrows: outbound registration and relayed session back), and <strong>8 dashed trust boundaries</strong> (<code>B1–B8</code>).</li>
+          <li><strong>Why two Spacelift boxes matter:</strong> Boundary <strong><code>B3</code></strong> exists strictly to keep untrusted pull requests (proposed runs) away from credentialed tracked runs on <code>main</code>. Merging both into one box hides the repository's highest-stakes boundary. Also label every arrow with the <em>data crossing it</em> (such as <code>Merged commit</code> or <code>Service token read</code>)—vague labels like <code>uses</code> or <code>deploy</code> hide the threat.</li>
+        </ul>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 278" width="100%" height="auto" role="img" aria-label="End-to-end data flow diagram mapping trust boundaries B1 through B8 across repo-provable and vendor-console UNVERIFIED edges" xmlns="http://www.w3.org/2000/svg" style="font-family: system-ui, -apple-system, sans-serif;">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok)" />
+            </marker>
+            <marker id="arrow-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)" />
+            </marker>
+          </defs>
+
+          <!-- Zone 1: Repo-Provable -->
+          <rect x="12" y="14" width="320" height="250" rx="8" fill="var(--svg-lane-1)" stroke="var(--ok)" stroke-width="1.5" />
+          <text x="26" y="34" font-size="10.4" font-weight="700" letter-spacing="0.05em" fill="var(--ok)">REPO-PROVABLE BOUNDARIES (B1, B2)</text>
+
+          <rect x="24" y="48" width="136" height="82" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="34" y="68" font-size="10.8" font-weight="700" fill="var(--ink)">A1 · Internet</text>
+          <text x="34" y="84" font-size="9.2" fill="var(--ink-muted)">Scanner, no acct</text>
+          <text x="34" y="102" font-size="9.1" font-weight="700" fill="var(--ok)">B1: no inbound</text>
+          <text x="34" y="116" font-size="8.7" fill="var(--ink-muted)">modules/firewall</text>
+
+          <rect x="184" y="48" width="136" height="82" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="194" y="68" font-size="10.8" font-weight="700" fill="var(--ink)">A2 · Fork PR</text>
+          <text x="194" y="84" font-size="9.2" fill="var(--ink-muted)">Untrusted HCL</text>
+          <text x="194" y="102" font-size="9.1" font-weight="700" fill="var(--ok)">B2: PR, CI only</text>
+          <text x="194" y="116" font-size="8.7" fill="var(--ink-muted)">permissions: {}</text>
+
+          <rect x="24" y="154" width="296" height="96" rx="6" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.2" />
+          <text x="36" y="174" font-size="10.9" font-weight="700" fill="var(--accent-ink)">GitHub Repo + Zero-Cred CI</text>
+          <text x="36" y="191" font-size="9.2" fill="var(--ink-muted)">SHA-pinned Actions · mocked tofu test</text>
+          <text x="36" y="206" font-size="9.2" fill="var(--ink-muted)">cost_check.py · identifier_check.py · Gitleaks</text>
+          <text x="36" y="222" font-size="9.2" fill="var(--ok)">Upstream supply: SHA-256 CLI &amp; apt key pin</text>
+          <text x="36" y="237" font-size="9.0" fill="var(--amber)">Single check: CI green (if: always())</text>
+
+          <line x1="252" y1="130" x2="252" y2="151" stroke="var(--ok)" stroke-width="1.5" marker-end="url(#arrow-ok)" />
+
+          <!-- Zone 2: Vendor-Console UNVERIFIED -->
+          <rect x="352" y="14" width="556" height="250" rx="8" fill="var(--svg-lane-2)" stroke="var(--amber)" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="366" y="34" font-size="10.4" font-weight="700" letter-spacing="0.05em" fill="var(--amber)">VENDOR CONSOLES — UNVERIFIED: FROM CLONE (B3–B8 STAY OPEN)</text>
+
+          <rect x="366" y="48" width="154" height="72" rx="6" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.3" />
+          <text x="376" y="67" font-size="10.6" font-weight="700" fill="var(--bad)">Spacelift Proposed</text>
+          <text x="376" y="83" font-size="9.0" fill="var(--ink-muted)">PR push event</text>
+          <text x="376" y="99" font-size="9.0" font-weight="700" fill="var(--bad)">B3: push.rego attached?</text>
+          <text x="376" y="112" font-size="8.6" fill="var(--ink-muted)">Paid plan console setting</text>
+
+          <rect x="366" y="144" width="154" height="106" rx="6" fill="var(--svg-card)" stroke="var(--accent)" stroke-width="1.3" />
+          <text x="376" y="164" font-size="10.6" font-weight="700" fill="var(--accent-ink)">Spacelift Tracked</text>
+          <text x="376" y="180" font-size="9.0" fill="var(--ink-muted)">A3: main branch only</text>
+          <text x="376" y="196" font-size="9.0" font-weight="700" fill="var(--amber)">B4: branch prot. + CI</text>
+          <text x="376" y="211" font-size="9.0" font-weight="700" fill="var(--amber)">B5: tracked main only</text>
+          <text x="376" y="226" font-size="9.0" font-weight="700" fill="var(--amber)">B7: human confirms</text>
+          <text x="376" y="241" font-size="8.6" fill="var(--ink-muted)">State holds conn. tokens</text>
+
+          <rect x="550" y="48" width="160" height="84" rx="6" fill="var(--svg-card)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="562" y="68" font-size="10.6" font-weight="700" fill="var(--amber)">Doppler (prd)</text>
+          <text x="562" y="84" font-size="9.0" fill="var(--ink-muted)">B6: read-only token,</text>
+          <text x="562" y="98" font-size="9.0" fill="var(--ink-muted)">90d expiry, named fetch</text>
+          <text x="562" y="114" font-size="8.7" fill="var(--ink-muted)">::add-mask UNVERIFIED</text>
+
+          <rect x="550" y="156" width="160" height="94" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="562" y="176" font-size="10.6" font-weight="700" fill="var(--ink)">Cloud API + Twingate</text>
+          <text x="562" y="193" font-size="9.0" fill="var(--ink-muted)">B7: apply API calls</text>
+          <text x="562" y="208" font-size="9.0" font-weight="700" fill="var(--amber)">B8: IdP MFA &amp; ACL</text>
+          <text x="562" y="223" font-size="8.8" fill="var(--ink-muted)">1 host : 1 TCP 22 rule</text>
+          <text x="562" y="237" font-size="8.6" fill="var(--ink-muted)">A4: stolen identity/key</text>
+
+          <rect x="738" y="88" width="156" height="122" rx="6" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="750" y="109" font-size="10.6" font-weight="700" fill="var(--ink)">Connector Droplets</text>
+          <text x="750" y="126" font-size="9.0" fill="var(--ok)">Outbound-only link</text>
+          <text x="750" y="142" font-size="9.0" fill="var(--ok)">Key-only sshd (cah-admin)</text>
+          <text x="750" y="158" font-size="8.8" fill="var(--bad)">metadata_lock: OFF</text>
+          <text x="750" y="173" font-size="8.8" fill="var(--bad)">No auditd shipped yet</text>
+          <text x="750" y="189" font-size="8.6" fill="var(--ink-muted)">Dual connector (T13)</text>
+
+          <line x1="320" y1="184" x2="363" y2="88" stroke="var(--bad)" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-bad)" />
+          <line x1="320" y1="202" x2="363" y2="202" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="520" y1="176" x2="547" y2="96" stroke="var(--accent-ink)" stroke-width="1.4" marker-end="url(#arrow-gold)" />
+          <line x1="520" y1="208" x2="547" y2="208" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+          <line x1="710" y1="202" x2="735" y2="162" stroke="var(--accent-ink)" stroke-width="1.5" marker-end="url(#arrow-gold)" />
+          <line x1="738" y1="136" x2="713" y2="176" stroke="var(--ok)" stroke-width="1.3" stroke-dasharray="4 2" marker-end="url(#arrow-ok)" />
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Repository code proves <code>B1</code> (zero public inbound rules) and <code>B2</code> (<code>permissions: {}</code> CI), plus SHA-pinned supply checks. Boundaries <code>B3–B8</code> depend on vendor consoles (Spacelift, GitHub, Doppler, Twingate), so Threat Dragon keeps them <code>Open</code> with <code>UNVERIFIED:</code> until checked live.
+        </div>
+      </div>
+
+      <div class="prose">
+        <h2>2. Evidence Rigor: <code>Mitigated</code> vs. <code>Open</code> vs. <code>UNVERIFIED:</code></h2>
+        <p>
+          Open <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.threat-dragon.json" target="_blank" rel="noopener"><code>clouds-against-humanity.threat-dragon.json</code></a> in Threat Dragon's <em>Local Session</em> (never GitHub OAuth, which asks for <code>public_repo</code> write scope). Every one of its <strong>47 core STRIDE threats</strong> obeys three strict rules:
+        </p>
+      </div>
+
+      <div class="table-wrap prose-wide" tabindex="0" role="region" aria-label="Evidence status breakdown across CAH 47 core STRIDE threats">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Threat Dragon Status</th>
+              <th scope="col">Core Count (47)</th>
+              <th scope="col">When Allowed</th>
+              <th scope="col">Concrete CAH Example</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>Mitigated</code></th>
+              <td><strong>13</strong></td>
+              <td>Control is directly visible in repository code or configuration.</td>
+              <td><code>T1</code> / <code>B1</code> zero public inbound rules in <code>modules/firewall</code>; <code>T8</code> Doppler CLI SHA-256 check; <code>T9</code> <code>cah-apt-key-check</code> key pin.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>Open</code> + <code>UNVERIFIED:</code></th>
+              <td><strong>20</strong> of 34 Open</td>
+              <td>Claim depends on a vendor console, host runtime, or live setting invisible to a Git clone.</td>
+              <td><code>B3</code> live <code>push.rego</code> attachment; <code>B4</code> GitHub branch protection; <code>B6</code> Doppler token scope/expiry &amp; live <code>::add-mask</code>; <code>B8</code> IdP MFA.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>Open</code> (<code>Accepted</code> text)</th>
+              <td><strong>2</strong> explicit (plus T5/T6/T10/T13)</td>
+              <td>Team accepted residual risk. Threat Dragon v2.6.2 lacks an <code>Accepted</code> status, so elements stay red on purpose.</td>
+              <td>Connector tokens readable in Spacelift state (<code>T6</code>) or droplet <code>user_data</code> while <code>metadata_lock</code> defaults <code>false</code> (<code>T5</code>); dual-connector lockout (<code>T13</code>).</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>Open</code> (missing control)</th>
+              <td><strong>12</strong> remaining Open</td>
+              <td>Known design gap with no shipped control in repository yet.</td>
+              <td><strong>Repudiation (<code>R</code>):</strong> no droplet <code>auditd</code> shipping yet, and nothing in Git proves who pressed Confirm in Spacelift (<code>B7</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <p>
+          <strong>Why Repudiation gets skipped:</strong> In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Model-Exercise.md" target="_blank" rel="noopener">Threat Model Exercise</a>, Repudiation (<em>"nobody can prove who changed a rule or pressed Confirm"</em>) is the STRIDE letter engineers overlook most often—and CAH explicitly marks it as its weakest link today until Stage 2 host telemetry rolls out.
+        </p>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0008-pred-vendor-boundary">
+          <div class="callout-title">Prediction Lab · Spot the Two Threat-Model Violations</div>
+          <div class="prediction-meta">
+            <span>$0 Model Audit</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            A new reviewer clones CAH, confirms <code>opa test .spacelift/policies</code> passes and <code>.github/workflows/ci.yml</code> declares <code>permissions: {}</code>, then updates Threat Dragon to mark: (1) <code>T3</code> (<code>B3</code> push policy stops PR runs) and <code>B4</code> (branch protection + <code>CI green</code>) as <code>Mitigated</code>, and (2) <code>T5</code> (metadata endpoint tokens) as <code>Not applicable</code> because the team documented it as an accepted risk.
+            Predict both evidence-standard violations and the compliant status + mitigation wording for each.
+          </p>
+          <textarea class="notes-area" data-prediction-input placeholder="Predict: (1) why T3/B4 cannot be Mitigated from a clone, and (2) why T5 must not be Not applicable..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. <code>T3</code> (<code>B3</code>) and <code>B4</code> must stay <code>Open</code> with <code>UNVERIFIED:</code>:</strong> A clone proves the Rego file passes unit tests and <code>ci.yml</code> defines <code>CI green</code>—not that <code>push.rego</code> is pasted and attached in Spacelift (paid tier) or that GitHub branch protection is enabled on <code>main</code>.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>2. <code>T5</code> must stay <code>Open</code> starting with <code>"Accepted"</code>:</strong> <code>metadata_lock</code> defaults <code>false</code>, so the risk is very much applicable and unapplied. Because Threat Dragon v2.6.2 has no <code>Accepted</code> status, CAH leaves accepted risks <code>Open</code> starting with <code>"Accepted"</code> so the element stays visibly red to future reviewers.
+            </p>
+          </div>
+        </div>
+
+        <h2>3. Practice 1: Threat-Status Auditor</h2>
+        <p>
+          For each real CAH control or gap below, classify its <strong>STRIDE Category</strong>, <strong>Trust Boundary</strong>, and <strong>Honest Threat-Dragon Status</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Threat-Status Auditor (4 Scenarios)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Audit</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="cah-apt-key-check pins the Twingate apt key fingerprint inside cloud-init and modules/firewall pins zero internet inbound rules—both controls are directly visible in repo code, so Tampering on B1 is Mitigated.">
+          <div class="scenario-title">Scenario A: <code>cah-apt-key-check</code> rejects extra apt keys and <code>modules/firewall</code> enforces zero internet inbound (<code>T9</code>/<code>T1</code>)</div>
+          <div class="scenario-desc">Both rules live in committed repository templates and fail closed in automated tests.</div>
+          <div class="scenario-controls">
+            <label>STRIDE Category
+              <select data-expected="tampering" data-hint="A tampered package or unauthorized rule change violates integrity (Tampering).">
+                <option value="">-- Choose Category --</option>
+                <option value="tampering">Tampering (T): integrity</option>
+                <option value="elevation">Elevation (E): privilege</option>
+                <option value="disclosure">Disclosure (I): exposure</option>
+                <option value="repudiation">Repudiation (R): records</option>
+              </select>
+            </label>
+            <label>Trust Boundary
+              <select data-expected="b1" data-hint="Inbound host exposure and connector droplet baseline belong to boundary B1.">
+                <option value="">-- Choose Boundary --</option>
+                <option value="b1">B1: no inbound to hosts</option>
+                <option value="b3">B3: no proposed PR runs</option>
+                <option value="b6">B6: token and state use</option>
+                <option value="b7">B7: human confirm apply</option>
+              </select>
+            </label>
+            <label>Honest Threat-Dragon Status
+              <select data-expected="mitigated_code" data-hint="When the control itself is visible and enforced in repository code/config, Mitigated applies.">
+                <option value="">-- Choose Status --</option>
+                <option value="mitigated_code">Mitigated (seen in code)</option>
+                <option value="open_unverified">Open (UNVERIFIED vendor)</option>
+                <option value="open_accepted">Open (Accepted residual)</option>
+                <option value="open_audit">Open (no audit evidence)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Passing push_test.rego proves the file logic, not that push.rego is pasted and attached inside Spacelift's console. Turning a PR into code beside secrets is Elevation of privilege on B3 and stays Open (UNVERIFIED:).">
+          <div class="scenario-title">Scenario B: <code>.spacelift/policies/push.rego</code> passes <code>push_test.rego</code> in CI, but Spacelift console attachment was unchecked (<code>T3</code>)</div>
+          <div class="scenario-desc">On Spacelift, push policies are paid features pasted manually rather than auto-loaded from Git.</div>
+          <div class="scenario-controls">
+            <label>STRIDE Category
+              <select data-expected="elevation" data-hint="Running untrusted PR code beside secrets is Elevation of privilege.">
+                <option value="">-- Choose Category --</option>
+                <option value="tampering">Tampering (T): integrity</option>
+                <option value="elevation">Elevation (E): privilege</option>
+                <option value="disclosure">Disclosure (I): exposure</option>
+                <option value="repudiation">Repudiation (R): records</option>
+              </select>
+            </label>
+            <label>Trust Boundary
+              <select data-expected="b3" data-hint="The push policy separating pull requests from Spacelift runs is boundary B3.">
+                <option value="">-- Choose Boundary --</option>
+                <option value="b1">B1: no inbound to hosts</option>
+                <option value="b3">B3: no proposed PR runs</option>
+                <option value="b6">B6: token and state use</option>
+                <option value="b7">B7: human confirm apply</option>
+              </select>
+            </label>
+            <label>Honest Threat-Dragon Status
+              <select data-expected="open_unverified" data-hint="Vendor console settings invisible to a clone must stay Open with UNVERIFIED:.">
+                <option value="">-- Choose Status --</option>
+                <option value="mitigated_code">Mitigated (seen in code)</option>
+                <option value="open_unverified">Open (UNVERIFIED vendor)</option>
+                <option value="open_accepted">Open (Accepted residual)</option>
+                <option value="open_audit">Open (no audit evidence)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Connector tokens live in Spacelift state and droplet user_data while metadata_lock defaults false. Exposing tokens is Information disclosure on B6/token-state handling, recorded Open with mitigation starting 'Accepted'.">
+          <div class="scenario-title">Scenario C: Connector tokens sit in OpenTofu state and <code>user_data</code> while <code>metadata_lock</code> defaults <code>false</code> (<code>T5</code>/<code>T6</code>)</div>
+          <div class="scenario-desc">Tokens are marked sensitive, one per connector, and revocable—residual risk is explicitly accepted.</div>
+          <div class="scenario-controls">
+            <label>STRIDE Category
+              <select data-expected="disclosure" data-hint="Unintended exposure of connector tokens to readers or local processes is Information disclosure.">
+                <option value="">-- Choose Category --</option>
+                <option value="tampering">Tampering (T): integrity</option>
+                <option value="elevation">Elevation (E): privilege</option>
+                <option value="disclosure">Disclosure (I): exposure</option>
+                <option value="repudiation">Repudiation (R): records</option>
+              </select>
+            </label>
+            <label>Trust Boundary
+              <select data-expected="b6" data-hint="Secret handling, Doppler injection, and state token boundaries sit on B6.">
+                <option value="">-- Choose Boundary --</option>
+                <option value="b1">B1: no inbound to hosts</option>
+                <option value="b3">B3: no proposed PR runs</option>
+                <option value="b6">B6: token and state use</option>
+                <option value="b7">B7: human confirm apply</option>
+              </select>
+            </label>
+            <label>Honest Threat-Dragon Status
+              <select data-expected="open_accepted" data-hint="Threat Dragon v2.6.2 has no Accepted status, so accepted risks stay Open starting with 'Accepted'.">
+                <option value="">-- Choose Status --</option>
+                <option value="mitigated_code">Mitigated (seen in code)</option>
+                <option value="open_unverified">Open (UNVERIFIED vendor)</option>
+                <option value="open_accepted">Open (Accepted residual)</option>
+                <option value="open_audit">Open (no audit evidence)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="No droplet auditd stream leaves the host today and nothing in Git proves who clicked Confirm in Spacelift—a classic Repudiation gap on B7 that stays Open.">
+          <div class="scenario-title">Scenario D: Nothing in the repository proves who pressed Confirm in Spacelift, and no host <code>auditd</code> ships yet</div>
+          <div class="scenario-desc">Commits show PR authorship in Git, but apply confirmations happen inside the vendor UI without repo proof.</div>
+          <div class="scenario-controls">
+            <label>STRIDE Category
+              <select data-expected="repudiation" data-hint="Inability to prove who performed an action is Repudiation.">
+                <option value="">-- Choose Category --</option>
+                <option value="tampering">Tampering (T): integrity</option>
+                <option value="elevation">Elevation (E): privilege</option>
+                <option value="disclosure">Disclosure (I): exposure</option>
+                <option value="repudiation">Repudiation (R): records</option>
+              </select>
+            </label>
+            <label>Trust Boundary
+              <select data-expected="b7" data-hint="Human confirmation before cloud API applies is boundary B7.">
+                <option value="">-- Choose Boundary --</option>
+                <option value="b1">B1: no inbound to hosts</option>
+                <option value="b3">B3: no proposed PR runs</option>
+                <option value="b6">B6: token and state use</option>
+                <option value="b7">B7: human confirm apply</option>
+              </select>
+            </label>
+            <label>Honest Threat-Dragon Status
+              <select data-expected="open_audit" data-hint="Missing audit trails stay Open until real immutable evidence exists.">
+                <option value="">-- Choose Status --</option>
+                <option value="mitigated_code">Mitigated (seen in code)</option>
+                <option value="open_unverified">Open (UNVERIFIED vendor)</option>
+                <option value="open_accepted">Open (Accepted residual)</option>
+                <option value="open_audit">Open (no audit evidence)</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>4. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Reference Sheet 0003</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does <code>Clouds-Against-Humanity</code> model Spacelift as two separate Threat Dragon processes—a <em>proposed run</em> and a <em>tracked run</em>—instead of one box?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Threat Dragon places zero restriction tying circles to GitHub Actions job definitions.">Threat Dragon requires one circle per GitHub Actions job inside a repo.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Spacelift and OpenTofu handle plan artifacts independently of diagram shapes.">OpenTofu forbids saving plan files from proposed runs in remote stores.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Separating proposed and tracked runs makes boundary B3 visible: untrusted PR code must never share execution with Doppler secrets.">Boundary B3 exists strictly to keep untrusted PRs off the tracked path.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Doppler issues one read-only service token scoped to prd; diagram layout does not generate keys.">Doppler generates separate API keys whenever models merge two accounts.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Even though <code>.spacelift/policies/push.rego</code> and <code>ci.yml</code> pass CI, why do trust boundaries <code>B3–B8</code> remain <code>Open</code> with <code>UNVERIFIED:</code> in the STRIDE model?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="A Git clone shows declared code and tests, never whether paid policies are attached, branch protection is on, or IdP MFA is enforced.">A repo clone cannot prove live vendor settings or console attachments.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="push_test.rego runs strict syntax checks and 16 unit assertions on every pull request.">OPA tests skip syntax checks whenever policies evaluate pull requests.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Branch protection persists independently of passing merges and cannot be verified solely inside ci.yml.">GitHub deletes branch protection rules after every passing merge run.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Spacelift policy evaluation does not depend on reaching a cloud billing threshold.">Spacelift disables policy engines until live cloud bills exceed $25.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why does CAH record accepted risks (<code>T5</code>, <code>T6</code>, <code>T10</code>, <code>T13</code>) as status <code>Open</code> with mitigation text starting <code>"Accepted"</code> inside OWASP Threat Dragon v2.6.2?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Threat Dragon displays Mitigated threats normally without requiring an Accepted flag.">Threat Dragon hides Mitigated items unless an Accepted flag runs first.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="CAH has no CI rule capping the number of Mitigated threats inside the JSON model.">CI fails any pull request that marks more than ten core threats closed.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Threat Dragon v2.6.2 stores plain JSON text and performs no encryption on Not applicable threats.">Marking risks Not applicable encrypts the diagram JSON inside Spacelift.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Threat Dragon v2.6.2 offers only Open, Mitigated, and Not applicable—keeping accepted risks Open leaves red indicators visible on purpose.">v2.6.2 has no Accepted status, so keeping them Open preserves red risk.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Which STRIDE category has the weakest evidence in CAH's core pipeline today, and why?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="cloud-init locks password login and root SSH, allowing only cah-admin with SSH keys.">Spoofing, because sshd accepts password logins across every connector.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="No droplet auditd stream ships yet, and repository files cannot prove who clicked Confirm on a Spacelift run.">Repudiation, because no droplet audit records or confirm proofs exist.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="doppler-env.sh pins Doppler CLI 3.77.0 and fails closed on SHA-256 mismatch.">Tampering, because Doppler CLI downloads skip SHA-256 hash checking.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="stacks/10-access deploys two staggered Twingate connectors (a and b).">Denial of service, because only one connector exists in the main VPC.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How should I model a second cloud provider in Threat Dragon without hiding shared B6/B7 risks?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>STRIDE Worked Example (<code>T1–T14</code>):</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Model.md" target="_blank" rel="noopener">Clouds-Against-Humanity — Threat Model</a></li>
+          <li><strong>Step-by-Step Modeling &amp; Threat Dragon:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Model-Exercise.md" target="_blank" rel="noopener">Threat Model Exercise</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Threat-Dragon-Exercise.md" target="_blank" rel="noopener">Threat Dragon Exercise</a></li>
+          <li><strong>Machine-Readable STRIDE JSON &amp; Checks:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.threat-dragon.json" target="_blank" rel="noopener"><code>clouds-against-humanity.threat-dragon.json</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/threat_dragon_layout.py" target="_blank" rel="noopener"><code>scripts/threat_dragon_layout.py</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_threat_dragon_model.py" target="_blank" rel="noopener"><code>tests/test_threat_dragon_model.py</code></a></li>
+          <li><strong>Phase 3 Quick Lookup:</strong> <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Reference Sheet 0003 — STRIDE, ATT&amp;CK &amp; ATLAS Boundary Checklist</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0003 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0003 · STRIDE &amp; B1–B8 Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Quick audit rules for <code>clouds-against-humanity.threat-dragon.json</code>:</p>
+    <pre><code>14 elements · 22 one-way flows · 8 boundaries (B1-B8)
+Core counts: 13 Mitigated · 34 Open (20 UNVERIFIED:)
+Repo-provable: B1 (firewall) &amp; B2 (permissions: {})
+Console-only:  B3-B8 stay Open (UNVERIFIED:)
+Accepted risk: Open + starts with "Accepted" (v2.6.2)
+Threat Dragon: Local Session only (no GitHub OAuth)</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Weakest Link:</strong> Repudiation (<code>R</code>) — no droplet <code>auditd</code> shipped yet and no repo proof of who pressed Confirm.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Open Full Reference Sheet 0003</a>
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
