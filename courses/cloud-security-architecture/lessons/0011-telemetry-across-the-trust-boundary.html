@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0011: Telemetry Across the Trust Boundary</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0011-telemetry-across-the-trust-boundary">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link" href="./0005-spacelift-opa-policies-and-no-local-apply.html">Lesson 0005</a>
+        <a class="nav-link" href="./0006-doppler-secrets-and-zero-credential-repos.html">Lesson 0006</a>
+        <a class="nav-link" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html">Lesson 0007</a>
+        <a class="nav-link" href="./0008-trust-boundaries-and-stride-on-real-infra.html">Lesson 0008</a>
+        <a class="nav-link" href="./0009-attacker-lens-mitre-attack-and-mitre-atlas.html">Lesson 0009</a>
+        <a class="nav-link" href="./0010-attack-surface-mapping-and-dmz-hardening.html">Lesson 0010</a>
+        <a class="nav-link active" href="./0011-telemetry-across-the-trust-boundary.html">Lesson 0011</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a>
+        <a class="nav-link" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Ref 0004</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and cross-boundary telemetry at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Phase 3 mapped trust boundaries and attack surfaces. Phase 4 begins with the hard Stage 2 trade-off: <strong>shipping events and metrics home across <code>SB1–SB5</code> without inbound holes or wide-open service keys</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 4 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item current" href="./0011-telemetry-across-the-trust-boundary.html"><span>0011 · Cross-Boundary Telemetry</span><span class="pill">Active</span></a></li>
+          <li><a class="lesson-item" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html"><span>Ref 0004 · Telemetry &amp; Ops</span><span class="pill">Ready</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 4 · Lesson 0011 · Cross-Boundary Telemetry &amp; Defensive Labs</p>
+        <h1>Telemetry Across the Trust Boundary</h1>
+        <p class="lead">
+          A compromised machine cannot be trusted to report on its own breach—yet sending telemetry home creates a brand-new route between two networks you deliberately kept apart.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Telemetry-Crosses-the-Trust-Boundary.md" target="_blank" rel="noopener">Telemetry Crosses the Trust Boundary</a>
+          and <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Multiple-Sites-and-Identity.md" target="_blank" rel="noopener">Multiple Sites and Identity</a>,
+          CAH keeps Stage 2 outbound-only by splitting metrics pulls from event pushes and isolating identity per site and role.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            Phase 4 of <a href="../MISSION.md">MISSION.md</a> asks how defenders see inside zero-inbound cloud enclaves without undoing default-deny isolation.
+            Keep <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004</a> open to cross-check <code>SB1–SB5</code> while working through this unit.
+          </p>
+        </div>
+
+        <h2>1. Four Distinct Signals, Two Teams, One Tool</h2>
+        <p>
+          Teams routinely talk past each other by treating telemetry words as synonyms. Ground your vocabulary in <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Cloud-Telemetry-What-and-Why.md" target="_blank" rel="noopener">Cloud Telemetry: What and Why</a> before routing a single packet:
+        </p>
+      </div>
+
+      <div class="table-wrap prose-wide" tabindex="0" role="region" aria-label="Comparison of logs, metrics, traces, and alerts across shape, volume, and CAH usage">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Signal</th>
+              <th scope="col">What It Captures</th>
+              <th scope="col">Volume Scales With</th>
+              <th scope="col">CAH Stage 2 Usage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><strong>Logs</strong></th>
+              <td>One timestamped event (<em>"what exactly happened"</em>)</td>
+              <td>Host activity (spikes during brute force)</td>
+              <td><code>auditd</code> / <code>sshd</code> / <code>journald</code> via Wazuh agent</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Metrics</strong></th>
+              <td>Number sampled over time with labels (<em>"how much, since when"</em>)</td>
+              <td>Series count (fixed per scrape, even when idle)</td>
+              <td><code>node_exporter</code> (<code>:9100</code>) &amp; connector <code>/metrics</code></td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Traces</strong></th>
+              <td>Tree of timed spans following one request across services</td>
+              <td>Request traffic volume</td>
+              <td><strong>None today</strong> (no multi-service app path)</td>
+            </tr>
+            <tr>
+              <th scope="row"><strong>Alerts</strong></th>
+              <td>Decision produced <em>from</em> logs or metrics by a rule</td>
+              <td>Rule firings (not raw signal volume)</td>
+              <td>Prometheus rules &amp; Wazuh detection rules</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <p>
+          Keep teams distinct from tools too: a <strong>NOC</strong> (team) asks <em>"is it up and fast?"</em>; a <strong>SOC</strong> (team) asks <em>"is anything hostile?"</em>; a <strong>SIEM</strong> (tool, such as Wazuh) correlates sources for both and wakes nobody by itself. Remember the <strong>7 costs</strong> before installing any agent: extra root code, a per-host secret, a new network path, memory overhead (design estimates <code>50–100 MB</code> agent + <code>~20 MB</code> exporter on <code>s-1vcpu-1gb</code>), unmetered bandwidth overage outside the cost gate, secret leakage into the SIEM, and silent collector death.
+        </p>
+
+        <h2>2. Pull for Metrics, Push for Events, and Multi-Site Identity</h2>
+        <p>
+          Both Twingate tunnels are outbound from their endpoints, so neither cloud nor home opens an internet port. <strong>Pull</strong> and <strong>push</strong> describe <em>policy direction</em>—who initiates the request:
+        </p>
+        <ul>
+          <li><strong>Metrics pull (scrape service):</strong> Home Prometheus pulls <code>node_exporter</code> (<code>:9100</code>) and <code>TWINGATE_METRICS_PORT</code> (<code>/metrics</code>, plain HTTP, no authentication setting, bind address <code>UNVERIFIED:</code>). Cloud firewall still applies via tag-scoped rules (<code>metrics_source_tag</code> on DigitalOcean, <code>metrics_source_security_group_id</code> on AWS), verified offline by <code>tests/test_metrics_firewall.py</code> and <code>tests/test_metrics_firewall_aws.py</code>. That preserves <em>"zero public inbound"</em>, not <em>"zero inbound rules"</em>.</li>
+          <li><strong>Event push (logging service):</strong> Each cloud Wazuh agent pushes over AES-encrypted TCP <code>1514</code> (events) and <code>1515</code> (enrollment). Separate Twingate services and one resource per host/port mean losing one key never exposes the other.</li>
+          <li><strong>One-port resource ≠ read-only:</strong> Twingate restricts host and port, not HTTP method or path. Because Prometheus exposes admin/write endpoints on its HTTP port if enabled, CAH gives the cloud <strong>zero path to home Prometheus</strong> (prefer cloud-local Grafana or home-initiated filtered <code>remote_write</code>).</li>
+          <li><strong>Home firewall backstop (rules 1–3):</strong> Allow the home connector (<code>192.0.2.50</code>) to reach only the manager (<code>192.0.2.10</code>) on TCP <code>1514</code>/<code>1515</code>; deny+log all internal subnets (<code>198.51.100.0/24</code>, <code>203.0.113.0/24</code>). Prove it with <strong>4 negative tests</strong> (<code>198.51.100.10:22,443</code>, <code>203.0.113.20:445</code>, <code>192.0.2.10:9200</code> must fail) plus <strong>1 positive test</strong> (controller TCP <code>443</code> must work so the internal deny never severs Twingate itself).</li>
+          <li><strong>Multi-site settings, never new code:</strong> Split <code>resource_key</code> (cloud/Twingate names &amp; tags—changing it rebuilds live infra) from <code>site_name</code> (telemetry labels &amp; dashboard vars only—a live no-op). Stamp 5 identity labels (<code>site</code>, <code>region</code>, <code>provider</code>, <code>role</code>, <code>instance</code>), assign non-overlapping VPC CIDRs (e.g., <code>10.79.0.0/24</code> vs. <code>10.78.0.0/24</code>), scope one service per site per role (<code>1</code> site = <code>2</code> services / <code>3</code> keys; <code>2</code> sites = <code>4</code> services / <code>6</code> keys), and add a cost manifest per Spacelift stack ID.</li>
+        </ul>
+
+        <h3>Stage 2 Open Risks &amp; Silent SIEM Failures</h3>
+        <p>
+          CAH's Stage 2 Threat Dragon model (<a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.stage2.threat-dragon.json" target="_blank" rel="noopener"><code>15</code> threats: <code>3 Mitigated</code>, <code>12 Open</code></a>) stays blunt about what remains unfinished: the out-of-band Doppler <strong>hostboot token</strong> is deleted from disk first by <code>cah-log-shipping-firstboot</code>, yet it still sits in <code>user_data</code>, OpenTofu state, and <code>169.254.169.254</code> IMDS until expiry or revocation. Long-lived per-host agent keys and Twingate service keys stay root-readable on disk (the headless client is unbuilt), a leaked <strong>shared Twingate API key</strong> could grant access to home logging resources, and rogue agents could enroll if a shared password leaked.
+        </p>
+        <p>
+          Downstream in <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Wazuh-SIEM-and-Data-Pipelines.md" target="_blank" rel="noopener">Wazuh SIEM and Data Pipelines</a>, CAH's local Python simulator (<code>pipeline.py</code>) proves two silent failure modes with <code>exit=0</code>: <strong>format drift</strong> drops decoded lines so <code>undecoded</code> jumps from <code>1</code> to <code>12</code> and <code>alerts</code> falls to <code>0</code>, and a <strong>1-hour clock skew</strong> on <code>connector-b</code> keeps <code>decoded: 12</code> while dropping correlation alerts to <code>0</code>. Zero alerts never proves health.
+        </p>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 264" width="100%" height="auto" role="img" aria-label="Stage 2 cross-boundary telemetry map showing SB1 cloud site, SB3 hostboot pull, SB2 separate Twingate scrape and logging services, and SB4 home firewall rules 1 through 3 with pull and push arrows" xmlns="http://www.w3.org/2000/svg" style="display: block; width: 100%; height: auto; font-family: var(--font-sans);">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ok)" />
+            </marker>
+          </defs>
+
+          <!-- Cloud Site -->
+          <rect x="12" y="14" width="278" height="166" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="26" y="34" font-size="10.2" font-weight="700" letter-spacing="0.04em" fill="var(--accent-ink)">CLOUD SITE · SB1 / SB3</text>
+
+          <rect x="24" y="46" width="254" height="52" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="36" y="67" font-size="9.6" font-weight="700" fill="var(--ink)">:9100 &amp; TWINGATE_METRICS</text>
+          <text x="36" y="84" font-size="8.6" fill="var(--ink-muted)">Tag-scoped FW · no /metrics auth</text>
+
+          <rect x="24" y="110" width="254" height="54" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="36" y="131" font-size="9.6" font-weight="700" fill="var(--ink)">Wazuh Agent + Hostboot Pull</text>
+          <text x="36" y="148" font-size="8.6" fill="var(--ink-muted)">File deleted first; lingers in state</text>
+
+          <!-- Twingate SB2 -->
+          <rect x="322" y="14" width="276" height="166" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+          <text x="336" y="34" font-size="10.2" font-weight="700" letter-spacing="0.04em" fill="var(--accent-ink)">TWINGATE ACLs · SB2</text>
+
+          <rect x="334" y="46" width="252" height="52" rx="5" fill="var(--svg-card)" stroke="var(--accent-ink)" stroke-width="1.2" />
+          <text x="346" y="67" font-size="9.6" font-weight="700" fill="var(--accent-ink)">Scrape Svc (1 res / host / port)</text>
+          <text x="346" y="84" font-size="8.6" fill="var(--ink-muted)">1 site = 2 svcs / 3 keys (multi-site)</text>
+
+          <rect x="334" y="110" width="252" height="54" rx="5" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="346" y="131" font-size="9.6" font-weight="700" fill="var(--ok)">Logging Svc (TCP 1514 / 1515)</text>
+          <text x="346" y="148" font-size="8.6" fill="var(--ink-muted)">No cloud resource to home :9090</text>
+
+          <!-- Home SB4 -->
+          <rect x="630" y="14" width="278" height="166" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="644" y="34" font-size="10.2" font-weight="700" letter-spacing="0.04em" fill="var(--accent-ink)">HOME ENCLAVE · SB4 (FW 1–3)</text>
+
+          <rect x="642" y="46" width="254" height="52" rx="5" fill="var(--svg-card)" stroke="var(--accent-ink)" stroke-width="1.2" />
+          <text x="654" y="67" font-size="9.6" font-weight="700" fill="var(--accent-ink)">Home Prometheus (PULL)</text>
+          <text x="654" y="84" font-size="8.6" fill="var(--ink-muted)">Scrapes cloud; no inbound path</text>
+
+          <rect x="642" y="110" width="254" height="54" rx="5" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="654" y="131" font-size="9.6" font-weight="700" fill="var(--ok)">Wazuh Manager (1514 / 1515)</text>
+          <text x="654" y="148" font-size="8.6" fill="var(--ink-muted)">4 neg FW tests + 1 pos (:443)</text>
+
+          <!-- Pull arrows (right -> left) -->
+          <line x1="640" y1="72" x2="589" y2="72" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="332" y1="72" x2="281" y2="72" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <text x="306" y="63" text-anchor="middle" font-size="7.4" font-weight="700" fill="var(--accent-ink)">PULL</text>
+          <text x="614" y="63" text-anchor="middle" font-size="7.4" font-weight="700" fill="var(--accent-ink)">PULL</text>
+
+          <!-- Push arrows (left -> right) -->
+          <line x1="281" y1="137" x2="332" y2="137" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#arrow-ok)" />
+          <line x1="589" y1="137" x2="640" y2="137" stroke="var(--ok)" stroke-width="1.6" marker-end="url(#arrow-ok)" />
+          <text x="306" y="128" text-anchor="middle" font-size="7.4" font-weight="700" fill="var(--ok)">PUSH</text>
+          <text x="614" y="128" text-anchor="middle" font-size="7.4" font-weight="700" fill="var(--ok)">PUSH</text>
+
+          <!-- Bottom Bar -->
+          <rect x="12" y="198" width="896" height="52" rx="7" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="28" y="219" font-size="9.6" font-weight="700" fill="var(--accent-ink)">MULTI-SITE SPLIT:  resource_key (INFRA NAMES / REBUILDS)   vs.   site_name (TELEMETRY LABELS / NO-OP)</text>
+          <text x="28" y="237" font-size="8.6" fill="var(--ink-muted)">Non-overlapping VPC CIDRs (e.g. 10.78.0.0/24 &amp; 10.79.0.0/24)  ·  Stage 2 model: 15 threats (3 Mitigated, 12 Open)  ·  Unapplied live</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Separate Twingate services isolate pull-based Prometheus scrapes from push-based Wazuh event shipping while keeping both sides outbound-only behind tag-scoped cloud firewalls and negative-tested home firewall rules.
+        </div>
+      </div>
+
+      <div class="prose">
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0011-pred-site-rename-and-drift">
+          <div class="callout-title">Prediction Lab · Live Site Rename &amp; Silent Pipeline Drift</div>
+          <div class="prediction-meta">
+            <span>$0 Stage 2 Drill</span>
+            <span>Time: 60s</span>
+          </div>
+          <p class="prediction-prompt">
+            Two changes land in separate weeks: (A) on a live site, an operator first changes <code>site_name</code> to a friendlier name, then next week changes <code>resource_key</code> instead; (B) an app update rewords its syslog message while <code>connector-b</code>'s clock drifts one hour behind inside CAH's <code>pipeline.py</code>.
+            Predict (1) the OpenTofu plan diff for <code>site_name</code> vs. <code>resource_key</code>, and (2) the exact <code>alerts</code>, <code>undecoded</code>, and exit-code behavior in both pipeline breaks.
+          </p>
+          <textarea class="notes-area" aria-label="Prediction input for site_name vs resource_key plan diffs and silent pipeline format drift or clock skew" data-prediction-input placeholder="Predict: (1) site_name vs resource_key OpenTofu plan impact, and (2) alerts/undecoded/exit code on format drift and 1h skew..."></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>1. <code>site_name</code> = no-op; <code>resource_key</code> = live replacement:</strong> no cloud or Twingate resource embeds <code>site_name</code>, so changing it touches telemetry labels only. Changing <code>resource_key</code> renames the Twingate network, group, resources, tags, and droplets—forcing destructive churn on a live stack.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>2. Format drift &amp; clock skew both finish with <code>alerts: 0</code> and <code>exit=0</code>:</strong> format drift spikes <code>undecoded</code> from <code>1</code> to <code>12</code> (zero matches, zero errors). One-hour clock skew leaves <code>decoded: 12</code> looking healthy while events miss the 60-second correlation window—proving why silence never implies security.
+            </p>
+          </div>
+        </div>
+
+        <h2>3. Practice 1: Trust-Boundary Telemetry Router</h2>
+        <p>
+          For each Stage 2 flow below, choose its <strong>Direction &amp; Service</strong>, <strong>Identity / Secret Scope</strong>, and <strong>Primary Boundary Guard</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Trust-Boundary Telemetry Router (4 Scenarios)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Routing</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Home Prometheus pulls :9100 and connector /metrics via a dedicated scrape service (1 resource per host &amp; port). Because /metrics lacks auth, tag-scoped cloud firewall rules and narrow ACLs are the real boundary.">
+          <div class="scenario-title">Scenario A: Home Prometheus collects CPU and connector metrics from cloud hosts</div>
+          <div class="scenario-desc">Connectors expose <code>:9100</code> and <code>TWINGATE_METRICS_PORT</code> with plain HTTP and no built-in authentication.</div>
+          <div class="scenario-controls">
+            <label>Direction &amp; Service
+              <select data-expected="scrape" data-hint="Home initiates Prometheus scrapes through a dedicated scrape Twingate service.">
+                <option value="">-- Choose Flow --</option>
+                <option value="scrape">Home pull (scrape svc)</option>
+                <option value="push">Cloud push (event svc)</option>
+                <option value="hostboot">1-time pull (boot cfg)</option>
+                <option value="reverse">Cloud-to-home: blocked</option>
+              </select>
+            </label>
+            <label>Identity / Secret Scope
+              <select data-expected="metrics_id" data-hint="The metrics endpoint has no auth; scope access to one Twingate resource per host and port.">
+                <option value="">-- Choose Scope --</option>
+                <option value="metrics_id">No auth; 1 res per port</option>
+                <option value="log_id">1 svc key per host/site</option>
+                <option value="boot_tok">Short-lived RO boot tok</option>
+                <option value="no_path">No cloud-to-home tunnel</option>
+              </select>
+            </label>
+            <label>Primary Boundary Guard
+              <select data-expected="tag_fw" data-hint="Combine tag-scoped cloud firewall rules with single-port Twingate resource ACLs.">
+                <option value="">-- Choose Guard --</option>
+                <option value="tag_fw">Tag FW + 1-port ACL ref</option>
+                <option value="home_fw">Home FW 1514/1515 + neg</option>
+                <option value="del_tok">Delete file; track IMDS</option>
+                <option value="rem_write">Home-only remote_write.</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Wazuh agents push auditd/sshd events to manager TCP 1514/1515 using a separate logging service and 1 key per host/site. Home firewall rules 1–3 backstop the ACL with 4 negative tests plus 1 positive controller check.">
+          <div class="scenario-title">Scenario B: Cloud Wazuh agent ships <code>sshd</code> and <code>auditd</code> events to the home manager</div>
+          <div class="scenario-desc">The manager sits at <code>192.0.2.10</code> inside a home network alongside sensitive management subnet <code>198.51.100.0/24</code>.</div>
+          <div class="scenario-controls">
+            <label>Direction &amp; Service
+              <select data-expected="push" data-hint="Agents initiate outbound event pushes through a separate logging service.">
+                <option value="">-- Choose Flow --</option>
+                <option value="scrape">Home pull (scrape svc)</option>
+                <option value="push">Cloud push (event svc)</option>
+                <option value="hostboot">1-time pull (boot cfg)</option>
+                <option value="reverse">Cloud-to-home: blocked</option>
+              </select>
+            </label>
+            <label>Identity / Secret Scope
+              <select data-expected="log_id" data-hint="Scope one Twingate logging service key per host and site so compromise stays narrow.">
+                <option value="">-- Choose Scope --</option>
+                <option value="metrics_id">No auth; 1 res per port</option>
+                <option value="log_id">1 svc key per host/site</option>
+                <option value="boot_tok">Short-lived RO boot tok</option>
+                <option value="no_path">No cloud-to-home tunnel</option>
+              </select>
+            </label>
+            <label>Primary Boundary Guard
+              <select data-expected="home_fw" data-hint="Allow 1514/1515 only and prove internal subnets stay denied with negative tests.">
+                <option value="">-- Choose Guard --</option>
+                <option value="tag_fw">Tag FW + 1-port ACL ref</option>
+                <option value="home_fw">Home FW 1514/1515 + neg</option>
+                <option value="del_tok">Delete file; track IMDS</option>
+                <option value="rem_write">Home-only remote_write.</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="cah-log-shipping-firstboot performs a one-time pull using a short-lived read-only Doppler hostboot token and deletes the token file first—yet you must still track its residual window in user_data, state, and IMDS.">
+          <div class="scenario-title">Scenario C: New connector fetches its Wazuh enrollment password during first boot</div>
+          <div class="scenario-desc">OpenTofu passes one out-of-band Doppler token instead of embedding long-lived enrollment secrets inside <code>user_data</code>.</div>
+          <div class="scenario-controls">
+            <label>Direction &amp; Service
+              <select data-expected="hostboot" data-hint="First boot executes a one-time pull against the per-site Doppler boot config.">
+                <option value="">-- Choose Flow --</option>
+                <option value="scrape">Home pull (scrape svc)</option>
+                <option value="push">Cloud push (event svc)</option>
+                <option value="hostboot">1-time pull (boot cfg)</option>
+                <option value="reverse">Cloud-to-home: blocked</option>
+              </select>
+            </label>
+            <label>Identity / Secret Scope
+              <select data-expected="boot_tok" data-hint="Use a short-lived, read-only per-site Doppler token created out of band.">
+                <option value="">-- Choose Scope --</option>
+                <option value="metrics_id">No auth; 1 res per port</option>
+                <option value="log_id">1 svc key per host/site</option>
+                <option value="boot_tok">Short-lived RO boot tok</option>
+                <option value="no_path">No cloud-to-home tunnel</option>
+              </select>
+            </label>
+            <label>Primary Boundary Guard
+              <select data-expected="del_tok" data-hint="Delete the file on disk immediately and track residual exposure in state and IMDS.">
+                <option value="">-- Choose Guard --</option>
+                <option value="tag_fw">Tag FW + 1-port ACL ref</option>
+                <option value="home_fw">Home FW 1514/1515 + neg</option>
+                <option value="del_tok">Delete file; track IMDS</option>
+                <option value="rem_write">Home-only remote_write.</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="A single-port Twingate resource to home Prometheus :9090 is NOT read-only (HTTP methods are unrestricted). Give the cloud zero path to home Prometheus; push filtered series outward from home via remote_write instead.">
+          <div class="scenario-title">Scenario D: A cloud Grafana dashboard asks for direct access to home Prometheus <code>:9090</code></div>
+          <div class="scenario-desc">An operator proposes adding one Twingate resource on TCP <code>9090</code> so the cloud can query home metrics.</div>
+          <div class="scenario-controls">
+            <label>Direction &amp; Service
+              <select data-expected="reverse" data-hint="Direct cloud-to-home Prometheus querying is blocked in CAH's design.">
+                <option value="">-- Choose Flow --</option>
+                <option value="scrape">Home pull (scrape svc)</option>
+                <option value="push">Cloud push (event svc)</option>
+                <option value="hostboot">1-time pull (boot cfg)</option>
+                <option value="reverse">Cloud-to-home: blocked</option>
+              </select>
+            </label>
+            <label>Identity / Secret Scope
+              <select data-expected="no_path" data-hint="Keep zero cloud-to-home tunnel to Prometheus because one port is not read-only.">
+                <option value="">-- Choose Scope --</option>
+                <option value="metrics_id">No auth; 1 res per port</option>
+                <option value="log_id">1 svc key per host/site</option>
+                <option value="boot_tok">Short-lived RO boot tok</option>
+                <option value="no_path">No cloud-to-home tunnel</option>
+              </select>
+            </label>
+            <label>Primary Boundary Guard
+              <select data-expected="rem_write" data-hint="Prefer cloud-local data or home-initiated filtered remote_write push.">
+                <option value="">-- Choose Guard --</option>
+                <option value="tag_fw">Tag FW + 1-port ACL ref</option>
+                <option value="home_fw">Home FW 1514/1515 + neg</option>
+                <option value="del_tok">Delete file; track IMDS</option>
+                <option value="rem_write">Home-only remote_write.</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>4. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Which statement accurately separates logs, metrics, traces, and alerts in CAH's Stage 2 design?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Metrics produce one sample per series per scrape; alerts are decisions derived from rules, never raw material.">Metrics scale with event spikes; alerts act as raw source data.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="CAH emits zero traces today; traces follow individual requests across multi-service paths.">Traces replace logs on every droplet via Prometheus scrapes.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Metrics scale with label/series cardinality while alerts are rule outputs—logs and traces follow activity.">Metrics track series count; alerts are decisions made by rules.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Logs grow whenever events occur (such as repeated SSH failures), unlike fixed-rate metric scrapes.">Logs stay fixed in size per scrape regardless of host activity.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why does CAH separate <code>site_name</code> from <code>resource_key</code> on multi-site deployments?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="No cloud or Twingate object embeds site_name, so relabeling never triggers destructive resource renames.">site_name is a telemetry no-op; resource_key renames live gear.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Changing resource_key alters Twingate networks, groups, tags, and droplet names on live stacks.">resource_key updates dashboard labels with zero infra rebuilds.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="site_name touches telemetry labels and dashboard variables only—never subnets or networks.">site_name recreates Twingate networks, tags, and cloud subnets.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="VPC CIDRs come from explicit non-overlapping vpc_ip_range values, never site_name or resource_key.">Both settings merge identically into every VPC CIDR block name.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Why does CAH refuse cloud access to home Prometheus <code>:9090</code>, and why include 1 positive check in the home firewall tests?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Twingate enforces host and port only—not HTTP methods or paths—so admin/write endpoints stay reachable.">Twingate parses HTTP verbs and blocks Prometheus write paths.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Port 9200 (indexer) is one of the 4 negative tests that must fail from the home connector.">The positive test checks whether port 9200 answers from cloud.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Prometheus serves its full HTTP interface on :9090 unless restricted by a separate proxy or kept unexposed.">Port 9090 disables every admin endpoint once bound on a VLAN.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="One port ≠ read-only; the positive controller :443 test proves internal denies did not break Twingate egress.">ACL gates port not HTTP method; 1 pos proves control path runs.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Which pair of Stage 2 risks remains open even after <code>cah-log-shipping-firstboot</code> deletes its token file?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Removing the on-disk file does not purge user_data, OpenTofu state, or the metadata endpoint.">Deleting the token file wipes state and IMDS immediately too.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Hostboot tokens linger until expiry/revocation; format drift (undecoded jump) and 1h clock skew drop alerts silently.">Boot token lingers in state/IMDS; drift or skew hides alerts.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="CAH's pipeline.py demonstrates exit=0 and alerts: 0 during both format drift and clock skew.">Format drift crashes pipeline.py with exit 2 and alerts SOC.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Clock skew pushes events outside correlation windows, dropping Wazuh threshold alerts silently to zero.">Clock skew only affects metrics while Wazuh keeps all alerts.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" aria-label="Follow-up questions for Lesson 0011 Session Handback" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How would you verify TWINGATE_METRICS_PORT bind address once Stage 2 deploys to a real connector?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Boundary &amp; Signals Guides:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Telemetry-Crosses-the-Trust-Boundary.md" target="_blank" rel="noopener">Telemetry Crosses the Trust Boundary</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Cloud-Telemetry-What-and-Why.md" target="_blank" rel="noopener">Cloud Telemetry: What and Why</a></li>
+          <li><strong>Multi-Site &amp; SIEM Pipeline:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Multiple-Sites-and-Identity.md" target="_blank" rel="noopener">Multiple Sites and Identity</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Wazuh-SIEM-and-Data-Pipelines.md" target="_blank" rel="noopener">Wazuh SIEM and Data Pipelines</a></li>
+          <li><strong>Stage 2 Model &amp; Offline Guards:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/threat-model/clouds-against-humanity.stage2.threat-dragon.json" target="_blank" rel="noopener">Stage 2 Threat Dragon (<code>SB1–SB5</code>)</a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_metrics_firewall.py" target="_blank" rel="noopener"><code>tests/test_metrics_firewall.py</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_metrics_firewall_aws.py" target="_blank" rel="noopener"><code>tests/test_metrics_firewall_aws.py</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_telemetry_stack.py" target="_blank" rel="noopener"><code>tests/test_telemetry_stack.py</code></a></li>
+          <li><strong>Phase 4 Quick Lookup:</strong> <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004 — Detection, Telemetry &amp; Defensive Ops Runbook</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0004 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0004 · Stage 2 Telemetry Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Pull/push separation &amp; multi-site key math:</p>
+    <pre><code>Metrics:  Home PULL -&gt; :9100 &amp; TWINGATE_METRICS_PORT
+Events:   Cloud PUSH -&gt; manager TCP 1514 / 1515
+ACL:      1 res/host/port (1 port != read-only!)
+Identity: site_name (no-op) vs resource_key (rebuild)
+Scale:    1 site = 2 svcs/3 keys | 2 = 4 svcs/6 keys
+Model:    Stage 2 = 15 threats (3 Mit / 12 Open)</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Silent Pipeline Rule:</strong> Format drift (<code>undecoded: 1 → 12</code>) and 1h clock skew both finish with <code>alerts: 0</code>, <code>exit=0</code>. Monitor decoder drops and clock drift explicitly.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Open Full Reference Sheet 0004</a>
+      <a class="btn" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Open Reference Sheet 0003</a>
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
