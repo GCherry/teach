@@ -72,7 +72,7 @@ Zero-Trust Cloud Security Architecture Course (#3)
 
 ### Remaining (Other → Open Questions)
 
-_(Tracked in Open Questions #1: per-Lesson pacing adjustments remain driven by each completed **Session Handback** and **Learning Record** as the learner progresses through Phases 1–4.)_
+_(Tracked in Open Questions #2: per-Lesson pacing adjustments remain driven by each completed **Session Handback** and **Learning Record** as the learner progresses through Phases 1–4.)_
 
 ## Wave 0: Course Setup & Durable Plan (`#4`) <!-- serial -->
 
@@ -264,9 +264,10 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
   - Glossary `_Avoid_` visible-prose audit across `0012-multi-site-monitoring-and-silent-failure-lab.html` → `0` Teach-domain misuse violations (only literal `severity: page` in PromQL comment).
 - **Lesson 0013 (`#21`), Spec (`#3`), & Plan-Index Cleanup (`#29`) — Complete:**
   - `python3 bin/build-teach-site.py --out dist` → `exit code 0` (`Built Teach portal with 3 course(s) into dist`). Verified `dist/index.html` (`13 Lesson(s) · 4 Reference(s)`), `dist/courses/cloud-security-architecture/index.html` contains clean `Cross-Tenant DLP, Email Auth &amp; Deception Capstone` (`0` `&amp;amp;`), `0` bare `&` across all `17` Course HTML files, `539` CSA / `717` portal local links checked (`0` broken), full nav (`Lessons 0001–0013` + `Ref 0001–0004`), Prediction-First Lab (`l0013-pred-capstone-triage`), 4-scenario Multi-Domain Capstone Triage Challenge (`router_spreads={0: 0, 1: 0, 2: 0}`, 4/4 unique expected values per column, `0` trailing periods), and 4-question cumulative retrieval quiz (`quiz_spreads=[1, 2, 1, 2]`, 4/4 unique correct positions `[3, 0, 2, 1]`, `16/16` `data-rationale`, `0` unescaped `<`/`>` inside `data-*` attributes). Removed `dist/` afterward.
-  - `python3 -m unittest discover -s tests -v` → `exit code 0` (`Ran 3 tests`, `OK`), confirming raw Markdown sources (`MISSION.md`, `NOTES.md`, `learning-records/0001-baseline.md`) untouched.
-  - Glossary `_Avoid_` visible-prose audit across `0013-cross-tenant-dlp-email-auth-and-deception-capstone.html` → `0` Teach-domain misuse violations (only `Standards Track RFC 9989`, English verb `note`, literal `mail logs`/`raw logs`, and `vendor guides`).
+  - `python3 -m unittest discover -s tests -v` → `exit code 0` (`Ran 3 tests in 0.017s`, `OK`), confirming raw Markdown sources (`MISSION.md`, `NOTES.md`, `learning-records/0001-baseline.md`) untouched.
+  - Glossary `_Avoid_` visible-prose audit across `0013-cross-tenant-dlp-email-auth-and-deception-capstone.html` → `0` Teach-domain misuse violations (only `Standards Track RFC 9989`, English verb `note`, literal `mail logs`/`raw logs`, and OpenTofu `module.*` addresses).
   - Plan archival check: `plans/cloud-security-architecture.md` removed via `git mv` to `plans/archive/cloud-security-architecture.md`; internal `../../` links resolve; `plans/README.md` cleared of stale `#4` / `feature/cloud-security-architecture-setup` row with maintenance rule added (`#29`).
+  - Reviewer L2 Round 1 (`afbc5e3`) passed Axis 1 and flagged this Final Recap `Weak Verification Evidence` gap (fixed below, plus `line 75` `#1` → `#2`, `0013:230` runnable `doctl` loop, `0013:455` Q2 phrasing, and `0013:465` en dash) prior to Round 2 and Planner T4 Acceptance Check.
 
 #### Phase Summary
 
@@ -280,7 +281,7 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
 - **Scope delivered:** Complete **Zero-Trust Cloud Security Architecture** **Course** in `courses/cloud-security-architecture/` grounded in `ChiefGyk3D/Clouds-Against-Humanity` (`main`) under a strict `$0` local-first lab policy — **4 printable Reference Sheets** (`0001`–`0004`), **13 interactive Lessons** (`0001`–`0013`), `MISSION.md`, `RESOURCES.md`, `NOTES.md`, `learning-records/0001-baseline.md`, and shared **1A Atelier** assets (`assets/style.css`, `assets/quiz.js`).
 - **Engineering fix included:** TDD regression test + `html.unescape()` fix in `bin/build-teach-site.py` (`_extract_html_title()`) preventing `&amp;amp;` double-escaping in Course Hub titles (PR `#35`).
 - **Issues & PRs closed:** Spec [`#3`](https://github.com/GCherry/teach/issues/3), Setup [`#4`](https://github.com/GCherry/teach/issues/4) (`PR #23`), Phase 1 [`#5`–`#8`](https://github.com/GCherry/teach/issues/5) (`PR #24–#27`), Phase 2 [`#9`–`#13`](https://github.com/GCherry/teach/issues/9) (`PR #28`, `#31–#34`), Phase 3 [`#14`–`#17`](https://github.com/GCherry/teach/issues/14) (`PR #35–#38`), Phase 4 [`#18`–`#21`](https://github.com/GCherry/teach/issues/18) (`PR #39–#41` + final Lesson 0013 archival PR), and stale plan-index cleanup [`#29`](https://github.com/GCherry/teach/issues/29).
-- **Quality & verification bar:** Every unit passed static build (`dist/`), `unittest` suite (`3/3` final), zero broken local links (`539` CSA / `717` portal at close), zero bare `&` across all `17` Course HTML files, equal-length quiz & router spreads (`<= 4` chars), varied answer indices, canonical `GLOSSARY.md` prose discipline, independent read-only `Reviewer L2`, and independent `Planner T4 Acceptance Check`.
+- **Quality & verification bar:** Every unit passed static build (`dist/`), `unittest` suite (`3/3` final in `0.017s`), zero broken local links (`539` CSA / `717` portal at close), zero bare `&` across all `17` Course HTML files, quiz/router option spreads `<= 4` chars on Lessons `0001–0002` and Phases `2–4` (`2–6` chars on Lesson `0003`), varied answer indices, and canonical `GLOSSARY.md` prose discipline. PRs `#33–#41` completed independent read-only `Reviewer` checks (with formal `Planner T4 Acceptance Check` recorded on `#15–#20`); `#21`'s `Reviewer L2` Round 2 and `Planner T4 Acceptance Check` verdicts gate merge on the final archival PR and are logged in its `## Code Review Summary`.
 - **Follow-up items left separate:** `#22` (automated `bin/validate-courses.py` CI gate, `needs-triage` / `Risk: High`) and `#30` (`project-profile.md`, blocked by `GCherry/chill-hq#88` and `#86`) remain open and out of scope for this **Course** plan.
 
 ## Deployment Plan
