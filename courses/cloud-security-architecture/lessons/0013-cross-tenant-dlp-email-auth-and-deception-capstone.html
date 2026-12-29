@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0013: Cross-Tenant DLP, Email Auth &amp; Deception Capstone</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0013-cross-tenant-dlp-email-auth-and-deception-capstone">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link" href="./0005-spacelift-opa-policies-and-no-local-apply.html">Lesson 0005</a>
+        <a class="nav-link" href="./0006-doppler-secrets-and-zero-credential-repos.html">Lesson 0006</a>
+        <a class="nav-link" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html">Lesson 0007</a>
+        <a class="nav-link" href="./0008-trust-boundaries-and-stride-on-real-infra.html">Lesson 0008</a>
+        <a class="nav-link" href="./0009-attacker-lens-mitre-attack-and-mitre-atlas.html">Lesson 0009</a>
+        <a class="nav-link" href="./0010-attack-surface-mapping-and-dmz-hardening.html">Lesson 0010</a>
+        <a class="nav-link" href="./0011-telemetry-across-the-trust-boundary.html">Lesson 0011</a>
+        <a class="nav-link" href="./0012-multi-site-monitoring-and-silent-failure-lab.html">Lesson 0012</a>
+        <a class="nav-link active" href="./0013-cross-tenant-dlp-email-auth-and-deception-capstone.html">Lesson 0013</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a>
+        <a class="nav-link" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Ref 0004</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and cross-boundary telemetry at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Calibrated from <code>NOTES.md</code> and <code>0001-baseline.md</code> (no prior <strong>Session Handback</strong> issues on file). Capstone focus: <strong>cross-tenant DLP, email auth triage, deception safety guardrails, and optional Stage 0–1 teardown discipline</strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 4 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="./0011-telemetry-across-the-trust-boundary.html"><span>0011 · Cross-Boundary Telemetry</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item" href="./0012-multi-site-monitoring-and-silent-failure-lab.html"><span>0012 · Silent-Failure Lab</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0013-cross-tenant-dlp-email-auth-and-deception-capstone.html"><span>0013 · Defensive Capstone</span><span class="pill">Active</span></a></li>
+          <li><a class="lesson-item" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html"><span>Ref 0004 · Telemetry &amp; Ops</span><span class="pill">Ready</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your final <strong>Course</strong> <code>/teach</code> handback.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 4 · Lesson 0013 · Cross-Boundary Telemetry &amp; Defensive Labs (Capstone)</p>
+        <h1>Cross-Tenant DLP, Email Auth &amp; Deception Capstone</h1>
+        <p class="lead">
+          Zero-trust networks protect pipes, not data governance, inbox spoofing, or reckless decoys.
+          This capstone pulls together the three remaining <code>$0</code> defensive labs from <code>ChiefGyk3D/Clouds-Against-Humanity</code>—<strong>cross-tenant DLP</strong>, <strong>email authentication triage</strong>, and <strong>lawful deception guardrails</strong>—plus a strictly optional Stage <code>0–1</code> cloud replication and teardown checklist.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            Completing Phase 4 finishes the <strong>4 Reference Sheets</strong> and <strong>13 Lessons</strong> defined in <a href="../MISSION.md">MISSION.md</a>.
+            Keep <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004</a> open beside you for RFC 9989 tags and the 8 deception minimums, and revisit <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>–<a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a> during the cumulative quiz.
+          </p>
+        </div>
+
+        <h2>1. Three Defensive Pillars at <code>$0</code> Local Cost</h2>
+        <p>
+          Every required exercise runs locally on loopback or pure Python with invented data—zero live cloud spend, zero real customer records, and zero internet exposure. Treat each pillar as a distinct trust boundary that access control alone cannot solve.
+        </p>
+      </div>
+
+      <div class="table-wrap prose-wide" tabindex="0" role="region" aria-label="Comparison of the three capstone defensive pillars, local lab entry points, core failure modes, and hard guardrails">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Pillar</th>
+              <th scope="col">Local <code>$0</code> Lab (<code>main</code>)</th>
+              <th scope="col">Core Failure Mode</th>
+              <th scope="col">Key Control / Limit</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Cross-Tenant Data Flows &amp; DLP</th>
+              <td><code>labs/cross-tenant-dlp/</code><br />(<code>moto[server]==5.2.4</code>, <code>boto3==1.43.118</code>)</td>
+              <td>Wildcard principal policies, unpurged staging extracts, and confusing access control with DLP</td>
+              <td>Named role + single prefix; legal hold overrides purge; <strong>Twingate is access control, not DLP</strong></td>
+            </tr>
+            <tr>
+              <th scope="row">Email Auth &amp; Phishing Triage</th>
+              <td><code>labs/email-security/local/</code><br />(Python 3 + <code>openssl</code>, offline)</td>
+              <td>SPF 10-lookup <code>permerror</code>, unsigned or duplicated <code>From:</code> headers, and XXE inside DMARC XML reports</td>
+              <td>RFC 9989 rollout (<code>p=none</code> → <code>reject</code>); over-sign <code>from</code>; refuse <code>DOCTYPE</code>/<code>ENTITY</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Deception &amp; Canary Safety</th>
+              <td>On-paper plan + local canary/honeyfile rules (no public host)</td>
+              <td>Decoys placed on a main LAN, open egress launching outbound attacks, or publishing raw visitor data</td>
+              <td>Local labs: minimums <strong>6–8</strong>; internet-facing sensors: <strong>all 8</strong> + named end date &amp; abuse owner</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <h3>Pillar A: Cross-Tenant Data Governance, Retention &amp; DLP</h3>
+        <p>
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Cross-Tenant-Data-Governance-Retention-and-DLP.md" target="_blank" rel="noopener">Cross-Tenant Data Governance, Retention, and DLP</a>, <code>start_tenants.sh</code> launches two Apache-2.0 <code>moto[server]==5.2.4</code> S3-compatible servers on loopback (<code>127.0.0.1:5101</code> for governance Tenant A; <code>127.0.0.1:5102</code> for analytics Tenant B) inside a private mode-<code>700</code>, non-symlink directory (MinIO is skipped because its upstream repository is unmaintained and AGPL v3). Notice an explicit mock boundary: <code>moto</code> evaluates basic <code>Principal: *</code> bucket policies and ignores IAM conditions, so local passes prove workflow logic—not full AWS condition syntax.
+        </p>
+        <ul>
+          <li><strong>Least-privilege transfer contract:</strong> <code>make_fake_data.py</code> generates synthetic objects at runtime, <code>tenants_setup.py</code> builds buckets/policies/lifecycle rules, <code>rclone</code> (<code>v1.60.1</code>) copies via env-var remotes (<code>RCLONE_CONFIG_TA_*</code> / <code>RCLONE_CONFIG_TB_*</code>), and <code>monthly_job.py</code> enforces dry run, verification, alerting, and manual sweep. Grant a <strong>named role restricted to one prefix</strong> with a short-lived write-only transfer credential—never a wildcard principal.</li>
+          <li><strong>Retention vs. legal hold:</strong> Always pair explicit staging-extract cleanup (plus verification) with lifecycle expiration event notifications (cloud S3 rounds expiration up to the next midnight UTC asynchronously). Remember the override hierarchy: <strong>legal hold overrides purge</strong> (no automatic expiry), and Object Lock compliance mode cannot be deleted even by the root account.</li>
+          <li><strong>DLP stack vs. ZTNA:</strong> <code>dlp_scan.py</code> models layered inspection—dictionary, validator/Luhn checksum, match threshold, Exact Data Match (EDM, e.g., up to <code>64</code> templates in Zscaler's Index Tool), Indexed Document Match (IDM), and an allowlist carrying a named owner and reason. Never confuse ZTNA with DLP: <strong>Twingate controls who reaches a destination, not what sensitive payloads leave inside an authorized stream.</strong></li>
+        </ul>
+
+        <h3>Pillar B: Email Security, RFC 9989 &amp; Safe Triage</h3>
+        <p>
+          <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/labs/email-security" target="_blank" rel="noopener"><code>labs/email-security/local/</code></a> runs offline using Python 3 and <code>openssl</code> inside a private mode-<code>700</code> directory. <code>mkmail.py</code> creates two throwaway RSA keys, a fake DNS zone (<code>zone.json</code> and <code>dnsmasq</code> config), and <strong>13 synthetic <code>.eml</code> files</strong>. <code>dkimlite.py</code> signs and verifies RFC 6376 <code>rsa-sha256</code> (<code>relaxed/relaxed</code>), <code>mailauth.py</code> evaluates SPF (RFC 7208), DKIM, and DMARC, <code>smtpsink.py</code>/<code>smtpsend.py</code> expose envelope-vs-<code>From:</code> mismatches, <code>triage.py</code> prints a <strong>read-only phishing worksheet</strong> (never opens, renders, or executes attachments), and <code>dmarc_report.py</code> summarizes aggregate XML while <strong>refusing <code>DOCTYPE</code> and <code>ENTITY</code> declarations</strong> to block XXE.
+        </p>
+        <ul>
+          <li><strong>SPF lookup budgets &amp; silent drops:</strong> Only <strong>one</strong> SPF TXT record is allowed per domain, and <code>include</code>, <code>a</code>, <code>mx</code>, <code>ptr</code>, <code>exists</code>, and <code>redirect</code> share a hard <strong>10-DNS-lookup limit</strong> (plus a recommended 2-void-lookup cap). In fixture <code>09-spf-too-many-lookups.eml</code>, 11 <code>include:</code> terms return <code>permerror</code>—under <code>p=reject</code>, legitimate mail from the 11th vendor drops silently with nothing in the sender's mail logs.</li>
+          <li><strong>Parser differentials &amp; DMARC alignment:</strong> <code>From:</code> must be inside DKIM's signed headers (<code>h=</code>). Over-signing (listing <code>from</code> twice) blocks an attacker from prepending a second spoofed <code>From:</code> above a signed one. <code>mailauth.py</code> also treats lone CR as a line break and marks multi-address or duplicate <code>From:</code> headers as <code>header.from=ambiguous</code> without guessing a policy domain.</li>
+          <li><strong>RFC 9989 (May 2026) &amp; rollout order:</strong> Standards Track <a href="https://www.rfc-editor.org/rfc/rfc9989" target="_blank" rel="noopener">RFC 9989</a> obsoletes RFC 7489 and RFC 9091 (paired with RFC 9990 aggregate reports and RFC 9991 failure reports): it <strong>drops <code>pct</code>, <code>rf</code>, and <code>ri</code></strong>, adds <code>t=y/n</code>, <code>np</code>, and <code>psd</code>, and switches organizational-domain discovery from the Public Suffix List to a DNS Tree Walk (note vendor guides such as Microsoft's still cite <code>pct</code>). Roll out gradually: <code>p=none</code> + <code>rua=</code> → fix legitimate senders → <code>p=quarantine</code> → <code>p=reject</code> + <code>sp=reject</code> (caveat: indirect mailing lists and forwarders break under <code>p=reject</code> unless DKIM survives or ARC is trusted). Park non-sending domains with <code>v=spf1 -all</code>, <code>p=reject</code>, and a null MX (<code>MX 0 .</code>, RFC 7505). Note look-alike domains pass their <em>own</em> DMARC cleanly.</li>
+          <li><strong>Gateway (SEG) vs. API position &amp; cloud SMTP blocks:</strong> <code>positions.py</code> contrasts a Secure Email Gateway—where pointing <strong>MX</strong> puts the gateway first and Microsoft 365 requires <strong>Enhanced Filtering for Connectors</strong> ("skip listing") so Exchange Online preserves real sender IPs—against API-driven protection, which avoids MX changes but demands a broad OAuth mailbox grant. Also remember outbound SMTP ports <code>25</code>, <code>465</code>, and <code>587</code> are blocked by default on DigitalOcean droplets (port <code>25</code> on AWS).</li>
+        </ul>
+
+        <h3>Pillar C: Deception &amp; Honeypot Safety (The 8 Minimums)</h3>
+        <p>
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Deception-and-Honeypots-Safety-and-Law.md" target="_blank" rel="noopener">Deception &amp; Honeypots: Safety and Law</a>, local canary tokens, honeyfiles, and synthetic SIEM rules apply <strong>minimums 6–8</strong>, while <em>any</em> internet-facing cloud or home sensor requires <strong>all 8</strong> before launch (plus written permission if touching a shared or employer network):
+        </p>
+        <ol>
+          <li><strong>Never on your main LAN:</strong> isolate in a separate segment with zero route to real hosts.</li>
+          <li><strong>Read your ISP terms first:</strong> residential contracts often prohibit inbound servers or port forwards.</li>
+          <li><strong>Written cloud-provider consent &amp; AUP check:</strong> avoid account suspension for appearing to host attacks.</li>
+          <li><strong>Closed or allow-listed egress:</strong> a compromised decoy must never become a launch point against others.</li>
+          <li><strong>No counter-hacking:</strong> passive watch and record only—attackers pivot through innocent hosts.</li>
+          <li><strong>No real data:</strong> invented files, synthetic credentials, and zero reused keys or passwords.</li>
+          <li><strong>Raw telemetry stays private:</strong> publish aggregate counts only, never raw visitor IPs or strings in issues, chats, or blogs.</li>
+          <li><strong>A named stop:</strong> written end date, kill switch, and abuse-inbox owner set before the experiment begins.</li>
+        </ol>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 264" width="100%" height="auto" role="img" aria-label="Capstone defensive architecture uniting three zero-dollar local labs: Cross-Tenant DLP on moto ports 5101 and 5102, offline Email Security triage under RFC 9989, and Deception safety minimums 6 through 8 locally versus all 8 publicly, feeding into optional Stage 0 through 1 cloud build and reverse-order teardown" xmlns="http://www.w3.org/2000/svg" style="display: block; width: 100%; height: auto; font-family: var(--font-sans);">
+          <!-- Pillar 1: DLP -->
+          <rect x="12" y="14" width="286" height="162" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="26" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">1. CROSS-TENANT DLP ($0 LOCAL)</text>
+          <rect x="24" y="48" width="262" height="48" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="36" y="69" font-size="9.3" font-weight="700" fill="var(--ink)">moto 5.2.4 · :5101 A → :5102 B</text>
+          <text x="36" y="85" font-size="8.3" fill="var(--ink-muted)">Named role + prefix · write-only cred</text>
+          <rect x="24" y="108" width="262" height="54" rx="5" fill="var(--svg-card)" stroke="var(--accent-ink)" stroke-width="1.2" />
+          <text x="36" y="130" font-size="9.3" font-weight="700" fill="var(--accent-ink)">Legal Hold Overrides Purge</text>
+          <text x="36" y="147" font-size="8.3" fill="var(--ink-muted)">EDM/IDM/Luhn · ZTNA != DLP</text>
+
+          <!-- Pillar 2: Email Auth -->
+          <rect x="317" y="14" width="286" height="162" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+          <text x="331" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">2. EMAIL AUTH TRIAGE (OFFLINE)</text>
+          <rect x="329" y="48" width="262" height="48" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="341" y="69" font-size="9.3" font-weight="700" fill="var(--ink)">SPF 10-Cap · DKIM · DMARC 9989</text>
+          <text x="341" y="85" font-size="8.3" fill="var(--ink-muted)">Over-sign From · refuse DOCTYPE</text>
+          <rect x="329" y="108" width="262" height="54" rx="5" fill="var(--svg-card)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="341" y="130" font-size="9.3" font-weight="700" fill="var(--amber)">SEG (Skip-List) vs API (OAuth)</text>
+          <text x="341" y="147" font-size="8.3" fill="var(--ink-muted)">p=none → reject · park null MX</text>
+
+          <!-- Pillar 3: Deception -->
+          <rect x="622" y="14" width="286" height="162" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="636" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">3. DECEPTION SAFETY (8 RULES)</text>
+          <rect x="634" y="48" width="262" height="48" rx="5" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="646" y="69" font-size="9.3" font-weight="700" fill="var(--ok)">Local Lures: Rules 6–8 Only</text>
+          <text x="646" y="85" font-size="8.3" fill="var(--ink-muted)">Fake data · aggregates · end date</text>
+          <rect x="634" y="108" width="262" height="54" rx="5" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.2" />
+          <text x="646" y="130" font-size="9.3" font-weight="700" fill="var(--bad)">Public Sensor: All 8 Mandatory</text>
+          <text x="646" y="147" font-size="8.3" fill="var(--ink-muted)">Off LAN · consent · no hack-back</text>
+
+          <!-- Bottom Bar: Optional Stage 0-1 and Teardown -->
+          <rect x="12" y="196" width="896" height="54" rx="7" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="28" y="218" font-size="9.6" font-weight="700" fill="var(--accent-ink)">OPTIONAL STAGE 0–1 LIVE BUILD &amp; $0 TEARDOWN ORDER</text>
+          <text x="28" y="236" font-size="8.6" fill="var(--ink-muted)">PR #1 Allowlist → Destroy 20/10/00 → PR #2 Empty Allowlist → doctl Read-Only Proof → Revoke Tokens → Delete Alerts Last → Recheck Billing Next Day</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: Three <code>$0</code> local capstone domains close gaps left by network-only zero trust. Live cloud replication remains strictly optional and governed by reverse-order teardown verification.
+        </div>
+      </div>
+
+      <div class="prose">
+        <h2>2. Optional Stretch: Stage <code>0–1</code> Live Build &amp; <code>$0</code> Teardown Checklist</h2>
+        <p>
+          <strong>Strictly optional — zero required cloud spend.</strong> The <code>labs/</code> directory is intentionally exempt from CAH's cost gate (<code>docs/cost.md#the-labs-exemption-option-l1</code>), so cloud experiments are your bill. If you later replicate <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Build-It-From-Zero-Accounts-to-Stage-1.md" target="_blank" rel="noopener">Build It From Zero: Accounts to Stage 1</a> and tear it down per <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Teardown-Checklist.md" target="_blank" rel="noopener">Teardown Checklist</a>, follow the exact order below (never revoke write credentials before destroying stacks).
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Optional Stage <code>0–1</code> Replication &amp; Teardown Verification</div>
+          <ul class="checklist">
+            <li><strong>Provision 5 accounts with 2FA in order:</strong> GitHub → DigitalOcean (set <code>$10</code>/<code>$25</code> billing alerts first; create Token A write + Token B read-only including reserved-IP, volume, and snapshot read scopes; register SSH key by name) → Doppler (<code>prd</code> read-only service token) → Spacelift (autodeploy off, deletion protection on; <code>cah-00-foundation</code> = 4 free resources at <code>$0</code>) → Twingate + IdP (<code>cah-10-access</code> = <code>$12/mo</code> approved model).</li>
+            <li><strong>Verify inside and outside:</strong> reach host privately via <code>ssh cah-admin@&lt;private IP&gt;</code>; prove zero public ingress externally with <code>nmap -Pn -p 22,80,443</code> (filtered) and <code>scripts/zero_ports_check.py</code>.</li>
+            <li><strong>PR #1 — Open destroy allowlist:</strong> add protected addresses to <code>destroy_allowlist</code> in <code>.spacelift/policies/plan.rego</code> and paste into live <code>cah-plan</code> (<code>cah-10-access</code>: <code>twingate_remote_network.this</code>, <code>module.connector_firewall.digitalocean_firewall.this</code>; <code>cah-00-foundation</code>: <code>module.vpc.digitalocean_vpc.this</code>, <code>digitalocean_project.this</code>, <code>module.baseline_firewall.digitalocean_firewall.this</code>).</li>
+            <li><strong>Destroy stacks in reverse order:</strong> confirm plans before destroying <code>cah-20-telemetry</code> (if applied) → <code>cah-10-access</code> → <code>cah-00-foundation</code> (note <code>403 Can not delete default VPCs</code> if a stack VPC became regional default—switch default or remove from state and record why).</li>
+            <li><strong>PR #2 — Re-lock destroy allowlist:</strong> empty <code>destroy_allowlist</code> (and remove stale <code>whole_service_teardown_stacks</code> entries) in both <code>plan.rego</code> and the live Spacelift policy.</li>
+            <li><strong>Prove zero billable resources (Token B read-only):</strong> run <code>for r in droplet firewall vpc reserved-ip volume snapshot; do doctl compute "$r" list; done</code> and <code>doctl projects list</code> (see Reference Drawer for individual commands); verify billing console usage and confirm zero connectors/sites remain in Twingate. (<code>scripts/cost_check.py</code> inspects declared <code>approved.json</code> only—not live cloud state.)</li>
+            <li><strong>Destroy first, prove zero, then revoke tokens:</strong> revoke Token A (and delete from Doppler), Token B, Doppler service token (and clear Spacelift <code>cah-doppler</code> context variable), and Twingate API key. Record intentional leftovers (SSH key, empty VPC, accounts) in your teardown record.</li>
+            <li><strong>Delete billing alerts last &amp; recheck tomorrow:</strong> look at the billing console again the next day so lagged metering cannot surprise you.</li>
+          </ul>
+        </div>
+
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0013-pred-capstone-triage">
+          <div class="callout-title">Prediction-First Lab · Three Silent Capstone Failures</div>
+          <div class="prediction-meta">
+            <span>$0 Mental Walkthrough</span>
+            <span>Time: 2m</span>
+          </div>
+          <p class="prediction-prompt">
+            Before revealing the outcome, predict what actually breaks—and why—in all three incidents:
+            <strong>(1)</strong> A retention lifecycle rule expires a bucket object that sits under an active legal hold.
+            <strong>(2)</strong> A SaaS vendor adds an 11th <code>include:</code> inside your SPF record while DMARC is at <code>p=reject</code>.
+            <strong>(3)</strong> During teardown, an engineer revokes DigitalOcean Token A before destroying <code>cah-10-access</code>.
+          </p>
+          <textarea class="notes-area" aria-label="Prediction input for three silent capstone failures" data-prediction-input placeholder="Predict: (1) is the object deleted? (2) what happens to legitimate vendor mail? (3) what fails during teardown?"></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>(1) Legal hold wins:</strong> S3 skips deleting the object even though the lifecycle timer fired (and Object Lock compliance mode resists even root). Staging cleanup still needs explicit verification and expiration event alerts.
+            </p>
+            <p>
+              <strong>(2) Silent legitimate mail loss:</strong> SPF hits RFC 7208's 10-lookup ceiling and returns <code>permerror</code> on lookup 11; under <code>p=reject</code>, conforming receivers drop valid mail silently with zero errors inside the sender's own mail logs.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>(3) Stranded billable cloud:</strong> Spacelift loses its credential to execute the destroy run, leaving the <code>$12/mo</code> droplet running until a replacement write token is provisioned. Always destroy first, prove zero with Token B, and revoke Token A afterward.
+            </p>
+          </div>
+        </div>
+
+        <h2>3. Practice 1: Multi-Domain Capstone Triage Challenge</h2>
+        <p>
+          Diagnose each incident across all three defensive pillars plus optional live-cloud teardown by selecting the <strong>Domain &amp; Boundary Fault</strong>, <strong>Risk / Failure Outcome</strong>, and <strong>Primary Corrective Action</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Multi-Domain Capstone Triage Challenge (4 Scenarios)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Triage</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Granting Principal: * across Tenant A to B violates prefix isolation, and assuming Twingate replaces DLP misses sensitive payload leaks and retention rules.">
+          <div class="scenario-title">Scenario A: Analytics job copies Tenant A extracts using a wildcard bucket policy</div>
+          <div class="scenario-desc">A teammate argues "it's safe because only Twingate users can reach the bucket" and skips staging purge checks and legal-hold flags.</div>
+          <div class="scenario-controls">
+            <label>Domain &amp; Boundary Fault
+              <select data-expected="t_leak" data-hint="A broad wildcard policy replaces a named role restricted to one prefix across tenants.">
+                <option value="">-- Choose Fault --</option>
+                <option value="t_leak">X-tenant S3 wildcard role</option>
+                <option value="t_mail">11 SPF includes + XXE XML</option>
+                <option value="t_decoy">LAN decoy + active script</option>
+                <option value="t_cloud">Token revoked pre-destroy</option>
+              </select>
+            </label>
+            <label>Risk / Failure Outcome
+              <select data-expected="o_lock" data-hint="Broad principals expose other prefixes, and ZTNA cannot catch DLP or policy gaps.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="o_lock">Bucket leak &amp; policy miss</option>
+                <option value="o_dmarc">permerror reject; XXE hit</option>
+                <option value="o_abuse">LAN pivot &amp; unlawful hack</option>
+                <option value="o_strand">Stranded live cloud spend</option>
+              </select>
+            </label>
+            <label>Primary Corrective Action
+              <select data-expected="f_dlp" data-hint="Narrow the role to one prefix, verify explicit purges, and keep legal holds intact.">
+                <option value="">-- Choose Action --</option>
+                <option value="f_dlp">Scope role + purge &amp; hold</option>
+                <option value="f_mail">Flatten SPF + ban DOCTYPE</option>
+                <option value="f_decoy">Isolate VPC + passive ops</option>
+                <option value="f_cloud">Destroy, verify 0, revoke</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Eleven SPF include terms trigger RFC 7208 permerror (silent rejection under p=reject), and parsing DMARC XML with entities enabled exposes XXE.">
+          <div class="scenario-title">Scenario B: Legitimate SaaS mail disappears while a DMARC report script fetches local files</div>
+          <div class="scenario-desc">DNS recently added an 11th SPF <code>include:</code> under <code>p=reject</code>, and an internal XML parser accepts <code>&lt;!DOCTYPE&gt;</code> declarations.</div>
+          <div class="scenario-controls">
+            <label>Domain &amp; Boundary Fault
+              <select data-expected="t_mail" data-hint="Both SPF lookup overflow (11 includes) and unsafe XML entity parsing occurred.">
+                <option value="">-- Choose Fault --</option>
+                <option value="t_leak">X-tenant S3 wildcard role</option>
+                <option value="t_mail">11 SPF includes + XXE XML</option>
+                <option value="t_decoy">LAN decoy + active script</option>
+                <option value="t_cloud">Token revoked pre-destroy</option>
+              </select>
+            </label>
+            <label>Risk / Failure Outcome
+              <select data-expected="o_dmarc" data-hint="Lookup 11 returns permerror under p=reject while DOCTYPE/ENTITY enables XXE.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="o_lock">Bucket leak &amp; policy miss</option>
+                <option value="o_dmarc">permerror reject; XXE hit</option>
+                <option value="o_abuse">LAN pivot &amp; unlawful hack</option>
+                <option value="o_strand">Stranded live cloud spend</option>
+              </select>
+            </label>
+            <label>Primary Corrective Action
+              <select data-expected="f_mail" data-hint="Consolidate SPF below 10 lookups and reject DOCTYPE/ENTITY like dmarc_report.py.">
+                <option value="">-- Choose Action --</option>
+                <option value="f_dlp">Scope role + purge &amp; hold</option>
+                <option value="f_mail">Flatten SPF + ban DOCTYPE</option>
+                <option value="f_decoy">Isolate VPC + passive ops</option>
+                <option value="f_cloud">Destroy, verify 0, revoke</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Public decoys violate minimums 1 and 5 when placed on a main LAN or paired with counter-hacking scripts—isolate with closed egress and watch passively.">
+          <div class="scenario-title">Scenario C: Engineer plans a public honeypot on their flat home LAN that auto-scans attackers</div>
+          <div class="scenario-desc">No ISP terms check, no end date, open outbound firewall, and a script that sends automated probes back at source IPs.</div>
+          <div class="scenario-controls">
+            <label>Domain &amp; Boundary Fault
+              <select data-expected="t_decoy" data-hint="Exposing a decoy on the main LAN with an automated scan-back script breaks core rules.">
+                <option value="">-- Choose Fault --</option>
+                <option value="t_leak">X-tenant S3 wildcard role</option>
+                <option value="t_mail">11 SPF includes + XXE XML</option>
+                <option value="t_decoy">LAN decoy + active script</option>
+                <option value="t_cloud">Token revoked pre-destroy</option>
+              </select>
+            </label>
+            <label>Risk / Failure Outcome
+              <select data-expected="o_abuse" data-hint="A compromised LAN decoy puts personal hosts beside attackers and risks illegal counter-hacking.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="o_lock">Bucket leak &amp; policy miss</option>
+                <option value="o_dmarc">permerror reject; XXE hit</option>
+                <option value="o_abuse">LAN pivot &amp; unlawful hack</option>
+                <option value="o_strand">Stranded live cloud spend</option>
+              </select>
+            </label>
+            <label>Primary Corrective Action
+              <select data-expected="f_decoy" data-hint="Move off the main LAN with closed egress, consent, end date, and strictly passive logging.">
+                <option value="">-- Choose Action --</option>
+                <option value="f_dlp">Scope role + purge &amp; hold</option>
+                <option value="f_mail">Flatten SPF + ban DOCTYPE</option>
+                <option value="f_decoy">Isolate VPC + passive ops</option>
+                <option value="f_cloud">Destroy, verify 0, revoke</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Revoking DigitalOcean Token A before running Spacelift destroy strands live resources; always destroy first, verify zero read-only, then revoke and recheck billing tomorrow.">
+          <div class="scenario-title">Scenario D: Operator revokes DigitalOcean Token A before tearing down <code>cah-10-access</code></div>
+          <div class="scenario-desc">They ran <code>scripts/cost_check.py</code>, assumed the cloud account was empty, and deleted their billing alerts right away.</div>
+          <div class="scenario-controls">
+            <label>Domain &amp; Boundary Fault
+              <select data-expected="t_cloud" data-hint="Deleting the write token before destroy runs leaves Spacelift unable to tear down stacks.">
+                <option value="">-- Choose Fault --</option>
+                <option value="t_leak">X-tenant S3 wildcard role</option>
+                <option value="t_mail">11 SPF includes + XXE XML</option>
+                <option value="t_decoy">LAN decoy + active script</option>
+                <option value="t_cloud">Token revoked pre-destroy</option>
+              </select>
+            </label>
+            <label>Risk / Failure Outcome
+              <select data-expected="o_strand" data-hint="Droplets stay billed with no alerts, because cost_check.py reads only approved.json.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="o_lock">Bucket leak &amp; policy miss</option>
+                <option value="o_dmarc">permerror reject; XXE hit</option>
+                <option value="o_abuse">LAN pivot &amp; unlawful hack</option>
+                <option value="o_strand">Stranded live cloud spend</option>
+              </select>
+            </label>
+            <label>Primary Corrective Action
+              <select data-expected="f_cloud" data-hint="Destroy stacks in reverse order, verify zero via doctl Token B, revoke tokens, and check tomorrow.">
+                <option value="">-- Choose Action --</option>
+                <option value="f_dlp">Scope role + purge &amp; hold</option>
+                <option value="f_mail">Flatten SPF + ban DOCTYPE</option>
+                <option value="f_decoy">Isolate VPC + passive ops</option>
+                <option value="f_cloud">Destroy, verify 0, revoke</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>4. Cumulative Retrieval Practice: Final Concept Check</h2>
+        <p>
+          Answer from memory across all <strong>4 Phases</strong> before checking <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004</a> or earlier sheets.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Final Cumulative Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why is Twingate not a DLP control, and what happens when a retention purge meets an active legal hold?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Twingate enforces access control only; legal holds always block automatic retention purges.">Twingate scans bucket data; purge rules override legal holds.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Object Lock compliance mode prevents even the root account from deleting locked versions.">Twingate blocks PII uploads; Object Lock obeys root deletes.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="DLP inspects data content alongside IAM; midnight UTC rounding only delays expiration.">DLP replaces IAM roles; midnight UTC cancels all legal holds.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Access control (Twingate) is distinct from content inspection (DLP), and legal holds have no expiry and override purges.">Twingate gates access only; legal holds override purge rules.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Under RFC 9989 and CAH's <code>mailauth.py</code> / <code>dmarc_report.py</code>, which practice defends both mail auth and report parsing?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="RFC 9989 replaces pct with t=y/n, over-signing From defeats duplicate headers, and refusing DOCTYPE/ENTITY stops XXE.">Drop pct for t=y/n; sign From twice; refuse DOCTYPE XML.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="RFC 9989 removed pct; unsigned From headers and expanded XML entities leave spoofing and XXE open.">Keep pct=50 mandatory; skip From signing; expand entities.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="SPF stops at 10 DNS lookups (permerror at 11); lone CR and multi-From must fail closed as ambiguous.">Allow 15 SPF includes; trust bare CR; accept multi-From.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="RFC 9989 warns p=reject breaks mailing lists without DKIM/ARC; display names are attacker-controlled.">Use p=reject on lists; skip DKIM; trust any display name.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. What separates local canary/honeyfile exercises from an internet-facing cloud honeypot sensor?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Local lures require only rules 6–8; counter-hacking is explicitly forbidden under minimum 5.">Local labs need all 8 rules; cloud sensors may hack back.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Minimum 7 keeps raw logs private (publish aggregates only), and minimum 1 forbids main LAN placement.">Cloud sensors share raw logs; main LAN placement is fine.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Local exercises enforce rules 6–8 (synthetic data, private logs, end date), while public sensors enforce all 8 passively.">Local uses rules 6–8; cloud needs all 8 and no hack-back.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Minimum 6 forbids real credentials or data on any decoy; billing alerts do not terminate traps.">Only real creds trigger lures; billing alerts close traps.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Which sequence safely tears down optional Stage <code>0–1</code> infrastructure and proves zero remaining spend?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Revoking Token A first strands Spacelift destroys, local applies bypass OPA, and billing lags a day.">Revoke Token A first, run local apply, skip next-day bill.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="PR #1 allowlists protected addresses, destroys reverse-order, verifies zero read-only, revokes tokens, and rechecks tomorrow.">Allowlist, destroy, prove zero, revoke, recheck next day.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="cost_check.py reads declared approved.json only, allowlists must be emptied in PR #2, and alerts come off last.">Run cost_check.py only, leave allowlist full, drop alerts.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Delete alerts last, destroy 20/10 before 00, and explicitly document any default VPC left behind.">Delete alerts first, destroy 00-foundation, ignore VPCs.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Final Course Session Handback &amp; Primary Sources</h2>
+        <p>
+          Congratulations on reaching the end of <strong>Zero-Trust Cloud Security Architecture</strong> (4 <strong>Reference Sheets</strong> + 13 <strong>Lessons</strong>). Capture your final reflection or follow-up questions below—they save locally and populate both clipboard <strong>Session Handback</strong> and the pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" aria-label="Final Course reflection and follow-up questions for Lesson 0013 Session Handback" data-handback-notes placeholder="Reflect on your strongest skill from Phases 1–4, any remaining weak spot, or whether you plan to run the optional Stage 0–1 live build later."></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Cross-Tenant DLP Lab:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Cross-Tenant-Data-Governance-Retention-and-DLP.md" target="_blank" rel="noopener">Cross-Tenant Data Governance, Retention &amp; DLP</a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/labs/cross-tenant-dlp/README.md" target="_blank" rel="noopener"><code>labs/cross-tenant-dlp/</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_cross_tenant_dlp_lesson.py" target="_blank" rel="noopener"><code>tests/test_cross_tenant_dlp_lesson.py</code></a></li>
+          <li><strong>Email Security Lab &amp; RFCs:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Email-Security-DNS-Gateways-and-API-Driven-Protection.md" target="_blank" rel="noopener">Email Security: DNS, Gateways &amp; API</a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/labs/email-security/README.md" target="_blank" rel="noopener"><code>labs/email-security/</code></a>, &amp; <a href="https://www.rfc-editor.org/rfc/rfc9989" target="_blank" rel="noopener">RFC 9989 (DMARC)</a></li>
+          <li><strong>Deception Safety &amp; Optional Live Cloud:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Deception-and-Honeypots-Safety-and-Law.md" target="_blank" rel="noopener">Deception &amp; Honeypots: Safety and Law</a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Build-It-From-Zero-Accounts-to-Stage-1.md" target="_blank" rel="noopener">Build It From Zero: Accounts to Stage 1</a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Teardown-Checklist.md" target="_blank" rel="noopener">Teardown Checklist</a></li>
+          <li><strong>Course Reference Sheets:</strong> <a href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a> · <a href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a> · <a href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a> · <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Ref 0004</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0004 Capstone Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0004 · Capstone Quick Lookup</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Key capstone constants &amp; teardown proof commands:</p>
+    <pre><code>DLP lab:   127.0.0.1:5101 (A) -&gt; :5102 (B)
+Email:     RFC 9989 DMARC · 7208 SPF (10 max)
+Deception: 6-8 local · all 8 public/cloud
+doctl compute droplet list
+doctl compute reserved-ip list
+doctl compute volume list
+doctl compute snapshot list
+doctl compute firewall list
+doctl compute vpc list &amp;&amp; doctl projects list</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Teardown rule:</strong> Allowlist → Destroy (<code>20/10/00</code>) → Re-lock → Prove zero → Revoke tokens → Delete alerts last → Check billing tomorrow.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Open Full Reference Sheet 0004</a>
+      <a class="btn" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Open Reference Sheet 0003</a>
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your final Course Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
