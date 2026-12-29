@@ -283,7 +283,7 @@ cah_expected_targets &gt; on(site)
         <pre><code>scripts/demo_monitoring.sh up      # 127.0.0.1:3300 / :9190
 scripts/demo_monitoring.sh silent-site site-tor2
 scripts/demo_monitoring.sh test    # promtool test rules
-scripts/demo_monitoring.sh restore-site &amp;&amp; down
+scripts/demo_monitoring.sh restore-site &amp;&amp; scripts/demo_monitoring.sh down
 python3 -I -m pytest tests/test_dashboards.py \
   tests/test_demo_monitoring.py tests/test_telemetry_stack.py</code></pre>
       </div>
