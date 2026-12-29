@@ -103,6 +103,9 @@
           <li><strong>Trap 2 — Sums lie:</strong> total bytes out stays flat when one connector dies and the survivor carries double traffic.</li>
           <li><strong>Trap 3 — "No data" lies:</strong> a healthy quiet system and a dead scraper produce the exact same empty panel.</li>
         </ul>
+        <p>
+          Watch specifically for <strong>stale scrapes</strong>: when a scraper or tunnel stops writing samples, Prometheus marks the stopped series <em>stale</em> after a short window and queries drop it entirely—so a panel built only from surviving series keeps looking green. Track a <strong>"last seen" age</strong> per site alongside <code>Scrape duration</code> (a growing duration warns that a path or exporter is stalling before samples vanish).
+        </p>
       </div>
 
       <div class="table-wrap prose-wide" tabindex="0" role="region" aria-label="CAH shipped Grafana dashboards, data sources, diagnostic panels, and verification status">
