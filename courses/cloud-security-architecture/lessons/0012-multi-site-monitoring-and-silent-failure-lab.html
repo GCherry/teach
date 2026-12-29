@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teach · Lesson 0012: Multi-Site Monitoring &amp; Silent-Failure Lab</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    (function () {
+      var m = new URLSearchParams(window.location.search).get("mode") || localStorage.getItem("teach_theme") || "dark";
+      document.documentElement.setAttribute("data-theme", m === "light" ? "light" : "dark");
+    })();
+  </script>
+</head>
+<body data-lesson-id="cloud-security-architecture/0012-multi-site-monitoring-and-silent-failure-lab">
+  <nav class="site-nav">
+    <div class="site-nav-inner">
+      <a class="site-brand" href="../index.html">
+        <span class="brand-mark">T</span>
+        <span class="brand-text">
+          <strong>Teach</strong>
+          <span class="brand-sub">Zero-Trust Cloud Security Architecture · <span data-mode-badge>Dark Mode</span></span>
+        </span>
+      </a>
+      <div class="site-links">
+        <a class="nav-link" href="../../../index.html">All Courses</a>
+        <a class="nav-link" href="../index.html">Course Home</a>
+        <a class="nav-link" href="./0001-why-ztna-replaces-bastion-and-vpn.html">Lesson 0001</a>
+        <a class="nav-link" href="./0002-default-deny-cloud-networking-and-tag-firewalls.html">Lesson 0002</a>
+        <a class="nav-link" href="./0003-first-boot-host-hardening-and-blast-radius.html">Lesson 0003</a>
+        <a class="nav-link" href="./0004-opentofu-layered-stacks-state-and-drift.html">Lesson 0004</a>
+        <a class="nav-link" href="./0005-spacelift-opa-policies-and-no-local-apply.html">Lesson 0005</a>
+        <a class="nav-link" href="./0006-doppler-secrets-and-zero-credential-repos.html">Lesson 0006</a>
+        <a class="nav-link" href="./0007-break-it-on-purpose-ci-and-cost-gate-lab.html">Lesson 0007</a>
+        <a class="nav-link" href="./0008-trust-boundaries-and-stride-on-real-infra.html">Lesson 0008</a>
+        <a class="nav-link" href="./0009-attacker-lens-mitre-attack-and-mitre-atlas.html">Lesson 0009</a>
+        <a class="nav-link" href="./0010-attack-surface-mapping-and-dmz-hardening.html">Lesson 0010</a>
+        <a class="nav-link" href="./0011-telemetry-across-the-trust-boundary.html">Lesson 0011</a>
+        <a class="nav-link active" href="./0012-multi-site-monitoring-and-silent-failure-lab.html">Lesson 0012</a>
+        <a class="nav-link" href="../reference/0001-ztna-firewall-hardening-matrix.html">Ref 0001</a>
+        <a class="nav-link" href="../reference/0002-iac-policy-secrets-pipeline.html">Ref 0002</a>
+        <a class="nav-link" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Ref 0003</a>
+        <a class="nav-link" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Ref 0004</a>
+        <a class="nav-link" href="../MISSION.md">Mission</a>
+        <a class="nav-link" href="../RESOURCES.md">Resources</a>
+        <button class="btn" type="button" data-drawer-toggle>Reference Drawer</button>
+        <button class="btn" type="button" data-theme-toggle>Light Mode</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="atelier-shell">
+    <aside class="rail" aria-label="Mission and ZPD Compass">
+      <div class="rail-section">
+        <div class="rail-heading">Active Mission</div>
+        <p><strong>Zero-Trust Cloud Security Architecture</strong></p>
+        <p>Master default-deny networking, ZTNA, policy-gated OpenTofu, and cross-boundary telemetry at <code>$0</code> local cost.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">ZPD Baseline (LR-0001)</div>
+        <p>Lesson 0011 solved how Stage 2 telemetry crosses <code>SB1–SB5</code>. Focus now: <strong>reading Grafana dashboards as an operator and catching silent sites with expected-target inventory rules in <code>labs/demo-monitoring</code></strong>.</p>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Phase 4 Sequence</div>
+        <ul class="lesson-list">
+          <li><a class="lesson-item" href="./0011-telemetry-across-the-trust-boundary.html"><span>0011 · Cross-Boundary Telemetry</span><span class="pill">Done</span></a></li>
+          <li><a class="lesson-item current" href="./0012-multi-site-monitoring-and-silent-failure-lab.html"><span>0012 · Silent-Failure Lab</span><span class="pill">Active</span></a></li>
+          <li><a class="lesson-item" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html"><span>Ref 0004 · Telemetry &amp; Ops</span><span class="pill">Ready</span></a></li>
+        </ul>
+      </div>
+      <div class="rail-section">
+        <div class="rail-heading">Storage Strength</div>
+        <p id="railScore">Quiz: 0 / 4 · Router: 0 / 4</p>
+        <p style="font-size: 0.77rem; margin-top: 0.4rem;">Saved in browser <code>localStorage</code> for your next <code>/teach</code> session.</p>
+      </div>
+    </aside>
+
+    <main>
+      <div class="prose">
+        <p class="kicker">Phase 4 · Lesson 0012 · Cross-Boundary Telemetry &amp; Defensive Labs</p>
+        <h1>Multi-Site Monitoring &amp; Silent-Failure Lab</h1>
+        <p class="lead">
+          Noisy spikes grab your eye immediately; silent sites look calm and green.
+          In <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Reading-a-Dashboard-as-an-Operator.md" target="_blank" rel="noopener">Reading a Dashboard as an Operator</a>
+          and <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Lab-Demo-Monitoring-Stack.md" target="_blank" rel="noopener">Lab: Synthetic Multi-Site Monitoring Stack</a>,
+          CAH replaces wishful green panels with an explicit <code>cah_expected_targets</code> inventory tested locally at <code>$0</code>.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Mission Tie-In</div>
+          <p>
+            Phase 4 of <a href="../MISSION.md">MISSION.md</a> pairs zero-inbound telemetry paths with honest operator visibility.
+            Keep <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004</a> open to verify the PromQL rules and silent-trap checklist.
+          </p>
+        </div>
+
+        <h2>1. Reading Dashboards as an Operator &amp; Three Silent Traps</h2>
+        <p>
+          Before trusting any Grafana panel, ask two questions: <strong>(1) What question does this panel answer?</strong> and <strong>(2) What does it render when the collector dies?</strong> Overview panels group <code>by (site)</code> so anyone glancing sees trouble; per-instance panels group <code>by (site, instance)</code> so reused hostnames never merge across sites. Watch legend scale: <code>2</code> sites × <code>2</code> hosts produces <code>4</code> lines, whereas <code>10</code> sites produces <code>20</code> unreadable lines (aggregate or rank top offenders instead).
+        </p>
+        <ul>
+          <li><strong>Trap 1 — Averages lie:</strong> one connector at <code>100%</code> CPU and one idle average <code>50%</code>; the mean of <code>up=1</code> and <code>up=0</code> looks like <code>0.5</code> instead of <em>"one host is down."</em></li>
+          <li><strong>Trap 2 — Sums lie:</strong> total bytes out stays flat when one connector dies and the survivor carries double traffic.</li>
+          <li><strong>Trap 3 — "No data" lies:</strong> a healthy quiet system and a dead scraper produce the exact same empty panel.</li>
+        </ul>
+      </div>
+
+      <div class="table-wrap prose-wide" tabindex="0" role="region" aria-label="CAH shipped Grafana dashboards, data sources, diagnostic panels, and verification status">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Dashboard (<code>dashboards/</code>)</th>
+              <th scope="col">Data Source</th>
+              <th scope="col">Diagnostic Panels That Catch Silent Faults</th>
+              <th scope="col">Verification Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>cah_sites_overview.json</code></th>
+              <td>Prometheus (<code>site</code> / <code>instance</code> vars)</td>
+              <td><code>Targets up/down per site</code> (reads <strong>0</strong> via inventory), <code>Targets that are not up</code>, <code>Target state per instance</code>, <code>Scrape duration</code>, <code>Samples scraped</code> (spots HTTP <code>200</code> empty exporters), <code>Share of traffic through a relay</code>, <code>Connector uptime</code></td>
+              <td>Mounted read-only in synthetic lab; <code>tests/test_dashboards.py</code></td>
+            </tr>
+            <tr>
+              <th scope="row"><code>cah_droplet_health.json</code></th>
+              <td>Prometheus (<code>node_exporter</code>)</td>
+              <td><code>Uptime since boot</code>, <code>Memory used now</code>, <code>Fullest disk now</code>, <code>CPU busy</code>, <code>Swap used</code>, <code>Disk used by filesystem</code>, <code>Network errors and drops</code></td>
+              <td>Mounted read-only in synthetic lab; zero live home import yet</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>cah_wazuh_agents.json</code></th>
+              <td>OpenSearch (Wazuh alerts + monitoring)</td>
+              <td><code>Agents reporting</code>, <code>Agent status and last keepalive</code>, <code>Last alert seen per agent</code>, <code>Failed logins</code>, <code>File integrity events under /etc/twingate</code></td>
+              <td><strong><code>UNVERIFIED</code></strong> on every panel; relies on optional <code>agent.labels.site</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose">
+        <h2>2. Why <code>absent()</code> Fails &amp; The <code>$0</code> Local Monitoring Stack</h2>
+        <p>
+          CAH's local stack (<a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/tree/main/labs/demo-monitoring" target="_blank" rel="noopener"><code>labs/demo-monitoring/</code></a>, project <code>cah-demo-monitoring</code>) runs three pinned containers on loopback with invented RFC 5737 addresses: <code>generator</code> (<code>python:3.12.11-slim</code>, read-only, UID <code>65534:65534</code>), <code>prometheus</code> (<code>prom/prometheus:v3.5.0</code> on <code>127.0.0.1:9190</code>, <code>15s</code> scrape/evaluation, <code>2d</code> retention), and <code>grafana</code> (<code>grafana/grafana:12.1.0</code> on <code>127.0.0.1:3300</code>, anonymous off, password checked by <code>scripts/secret_rule.py</code> in untracked <code>.env</code>). It simulates <strong><code>site-tor1</code></strong> (<code>digitalocean</code>, <code>192.0.2.11</code>/<code>.12</code>) and <strong><code>site-tor2</code></strong> (<code>aws</code>, <code>198.51.100.11</code>/<code>.12</code>)—<code>2</code> hosts × <code>2</code> endpoints (<code>node-exporter</code>, <code>connector-metrics</code>) = <strong><code>8</code> targets (<code>4</code> per site)</strong>.
+        </p>
+        <p>
+          Why does CAH ban <code>absent(up{job="twingate-ztna"})</code>? With two sites, one healthy site keeps the job alive so <code>absent()</code> stays false; failed scrapes keep their series at <code>0</code> so they are not absent either; and once every series for a missing site disappears, no <code>site</code> label remains to alert on. Instead, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/labs/demo-monitoring/prometheus/inventory.rules.yml" target="_blank" rel="noopener"><code>inventory.rules.yml</code></a> records <code>cah_expected_targets = vector(4)</code> per site, and <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/labs/demo-monitoring/prometheus/alerts.rules.yml" target="_blank" rel="noopener"><code>alerts.rules.yml</code></a> evaluates two home-side rules (<code>for: 1m</code> in the lab so lessons fit in a sitting; <code>5m</code> in the real design):
+        </p>
+        <pre><code># CloudSiteSilent (severity: page — catches 0 healthy AND vanished sites)
+cah_expected_targets unless on(site) count by (site) (up{job="twingate-ztna"} == 1)
+
+# CloudSiteDegraded (severity: warn — catches 1..3 healthy; &gt; alone skips empty vectors)
+cah_expected_targets &gt; on(site) count by (site) (up{job="twingate-ztna"} == 1)</code></pre>
+        <p>
+          If you delete <code>== 1</code> from <code>CloudSiteSilent</code>, failed scrapes returning <code>up == 0</code> still count as present series and silence the alert completely—caught automatically by <code>scripts/demo_monitoring.sh test</code> (<code>promtool test rules</code> over <code>alerts.test.yml</code> and <code>alerts-site-removed.test.yml</code>). One known limit stays explicit: the inventory is only as fresh as its last generation (a site added in the cloud before regenerating <code>inventory.rules.yml</code> stays invisible).
+        </p>
+      </div>
+
+      <div class="diagram-box prose-wide">
+        <svg viewBox="0 0 920 264" width="100%" height="auto" role="img" aria-label="Synthetic multi-site monitoring lab dataflow showing generator HTTP 503 on site-tor2, Prometheus 15s scrape recording up equals 0, inventory.rules.yml vector 4 comparison against alerts.rules.yml CloudSiteSilent and CloudSiteDegraded, and Grafana cah_sites_overview dashboard" xmlns="http://www.w3.org/2000/svg" style="display: block; width: 100%; height: auto; font-family: var(--font-sans);">
+          <defs>
+            <marker id="arrow-gold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-ink)" />
+            </marker>
+            <marker id="arrow-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--bad)" />
+            </marker>
+          </defs>
+
+          <!-- Generator Box -->
+          <rect x="12" y="14" width="214" height="164" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="26" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">1. GENERATOR (SYNTHETIC)</text>
+          <rect x="24" y="48" width="190" height="50" rx="5" fill="var(--svg-card)" stroke="var(--ok)" stroke-width="1.2" />
+          <text x="36" y="69" font-size="9.5" font-weight="700" fill="var(--ok)">site-tor1 · 4 targets UP</text>
+          <text x="36" y="85" font-size="8.4" fill="var(--ink-muted)">DO · 192.0.2.11 / .12</text>
+          <rect x="24" y="110" width="190" height="52" rx="5" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.2" />
+          <text x="36" y="132" font-size="9.5" font-weight="700" fill="var(--bad)">site-tor2 · HTTP 503</text>
+          <text x="36" y="148" font-size="8.4" fill="var(--ink-muted)">AWS · silent-site flag</text>
+
+          <!-- Prometheus Scrape -->
+          <rect x="256" y="14" width="208" height="164" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+          <text x="270" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">2. PROMETHEUS :9190</text>
+          <rect x="268" y="48" width="184" height="50" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="280" y="69" font-size="9.4" font-weight="700" fill="var(--ink)">15s Scrape (v3.5.0)</text>
+          <text x="280" y="85" font-size="8.4" fill="var(--ink-muted)">tor2 series stays up==0</text>
+          <rect x="268" y="110" width="184" height="52" rx="5" fill="var(--svg-card)" stroke="var(--accent-ink)" stroke-width="1.2" />
+          <text x="280" y="132" font-size="9.4" font-weight="700" fill="var(--accent-ink)">inventory.rules.yml</text>
+          <text x="280" y="148" font-size="8.4" fill="var(--ink-muted)">expected = vector(4)/site</text>
+
+          <!-- Alerts Eval -->
+          <rect x="494" y="14" width="208" height="164" rx="8" fill="var(--svg-lane-2)" stroke="var(--svg-lane-2-stroke)" stroke-width="1.5" />
+          <text x="508" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">3. ALERTS (for: 1m / 5m)</text>
+          <rect x="506" y="48" width="184" height="50" rx="5" fill="var(--svg-card)" stroke="var(--bad)" stroke-width="1.2" />
+          <text x="518" y="69" font-size="9.4" font-weight="700" fill="var(--bad)">CloudSiteSilent</text>
+          <text x="518" y="85" font-size="8.4" fill="var(--ink-muted)">unless on(site) up == 1</text>
+          <rect x="506" y="110" width="184" height="52" rx="5" fill="var(--svg-card)" stroke="var(--amber)" stroke-width="1.2" />
+          <text x="518" y="132" font-size="9.4" font-weight="700" fill="var(--amber)">CloudSiteDegraded</text>
+          <text x="518" y="148" font-size="8.4" fill="var(--ink-muted)">expected &gt; healthy (1..3)</text>
+
+          <!-- Grafana -->
+          <rect x="732" y="14" width="176" height="164" rx="8" fill="var(--svg-lane-1)" stroke="var(--svg-lane-1-stroke)" stroke-width="1.5" />
+          <text x="746" y="34" font-size="10.0" font-weight="700" fill="var(--accent-ink)">4. GRAFANA :3300</text>
+          <rect x="744" y="48" width="152" height="114" rx="5" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="756" y="72" font-size="9.2" font-weight="700" fill="var(--ink)">cah_sites_overview</text>
+          <text x="756" y="92" font-size="8.4" fill="var(--bad)">tor2: 0 up · 4 down</text>
+          <text x="756" y="110" font-size="8.4" fill="var(--ok)">tor1: 4 up · 0 down</text>
+          <text x="756" y="128" font-size="8.4" fill="var(--ink-muted)">State bars turn red</text>
+          <text x="756" y="146" font-size="8.4" fill="var(--ink-muted)">Grafana 12.1.0</text>
+
+          <!-- Connectors -->
+          <line x1="226" y1="96" x2="253" y2="96" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#arrow-bad)" />
+          <line x1="464" y1="96" x2="491" y2="96" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+          <line x1="702" y1="96" x2="729" y2="96" stroke="var(--accent-ink)" stroke-width="1.6" marker-end="url(#arrow-gold)" />
+
+          <!-- Bottom Bar -->
+          <rect x="12" y="198" width="896" height="52" rx="7" fill="var(--svg-card)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="28" y="219" font-size="9.6" font-weight="700" fill="var(--accent-ink)">WHY absent() FAILS:  site-tor1 keeps job alive  ·  HTTP 503 keeps series at up == 0  ·  vanished site loses site label</text>
+          <text x="28" y="237" font-size="8.6" fill="var(--ink-muted)">Offline verification: scripts/demo_monitoring.sh test (promtool test rules) guards against removing == 1 from CloudSiteSilent</text>
+        </svg>
+        <div class="diagram-caption">
+          Figure 1: In <code>labs/demo-monitoring</code>, silencing <code>site-tor2</code> returns HTTP <code>503</code> (<code>up == 0</code>). Comparing <code>cah_expected_targets</code> against <code>up == 1</code> fires <code>CloudSiteSilent</code> cleanly instead of hiding behind <code>site-tor1</code>.
+        </div>
+      </div>
+
+      <div class="prose">
+        <div class="callout prediction" data-prediction-lab data-prediction-id="l0012-pred-silent-site-lab">
+          <div class="callout-title">Prediction-First Lab · Silence <code>site-tor2</code> &amp; Inspect <code>30s</code> vs. <code>90s</code></div>
+          <div class="prediction-meta">
+            <span>$0 Docker Compose Lab</span>
+            <span>Time: 2m</span>
+          </div>
+          <p class="prediction-prompt">
+            Local steps: run <code>scripts/demo_monitoring.sh up</code>, open <code>http://127.0.0.1:3300</code> and <code>http://127.0.0.1:9190</code>, then run <code>scripts/demo_monitoring.sh silent-site site-tor2</code> (and afterward <code>scripts/demo_monitoring.sh restore-site &amp;&amp; scripts/demo_monitoring.sh test &amp;&amp; scripts/demo_monitoring.sh down</code>).
+            <strong>Before running or revealing:</strong> predict what <code>Targets up per site</code>, <code>Targets down per site</code>, <code>Connector traffic</code>, and <code>CloudSiteSilent</code> show at <strong>30 seconds</strong> vs. <strong>90 seconds</strong>.
+          </p>
+          <textarea class="notes-area" aria-label="Prediction input for site-tor2 silent-site lab at 30 seconds versus 90 seconds" data-prediction-input placeholder="Predict: at 30s vs 90s after silent-site site-tor2, what shows 0/4, stops drawing, goes pending, or starts firing?"></textarea>
+          <div class="prediction-actions">
+            <button class="btn btn-primary" type="button" data-prediction-reveal>Reveal Expected Outcome</button>
+          </div>
+          <div class="prediction-answer" data-prediction-answer>
+            <p>
+              <strong>At 30 seconds:</strong> <code>site-tor2</code> answers HTTP <code>503</code>, so Prometheus records <code>up == 0</code> for all 4 endpoints. <code>Targets up per site</code> reads <strong><code>0</code></strong>, <code>Targets down per site</code> reads <strong><code>4</code></strong>, state bars flip red, and <code>Connector traffic</code> drops off (stops drawing rates). <code>CloudSiteSilent</code> is <strong><code>pending</code></strong> because <code>for: 1m</code> has not elapsed yet; <code>site-tor1</code> still looks completely healthy.
+            </p>
+            <p style="margin-bottom: 0;">
+              <strong>At 90 seconds:</strong> <code>for: 1m</code> has passed, so <code>CloudSiteSilent</code> transitions to <strong><code>firing</code></strong> for <code>site-tor2</code> only (the real design waits <code>5m</code> so a single 2-minute reboot never fires). Running <code>restore-site</code> resolves it; <code>scripts/demo_monitoring.sh test</code> proves the rule with <code>promtool</code> without containers staying up.
+            </p>
+          </div>
+        </div>
+
+        <h2>3. Practice 1: Silent-Failure Diagnostic Drill</h2>
+        <p>
+          For each synthetic Prometheus/Grafana scenario below, select the <strong>Signal State</strong>, <strong>Panel / Alert Outcome</strong>, and <strong>Root Cause &amp; Fix</strong>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-router-exercise>
+        <div class="interactive-header">
+          <h3>Silent-Failure Diagnostic Drill (4 Scenarios)</h3>
+          <div>
+            <span class="badge-score" data-router-score>Routed: 0 / 4</span>
+            <button class="btn btn-primary" type="button" data-router-check>Check Diagnosis</button>
+            <button class="btn" type="button" data-router-reset>Reset</button>
+          </div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="All 4 endpoints for site-tor2 return HTTP 503 (up == 0) past the 1m lab wait, so CloudSiteSilent fires red (0 up, 4 down) while site-tor1 stays green.">
+          <div class="scenario-title">Scenario A: <code>silent-site site-tor2</code> runs for 2 minutes in the lab</div>
+          <div class="scenario-desc">Both AWS connector pairs return HTTP <code>503</code> while <code>site-tor1</code> keeps answering normally.</div>
+          <div class="scenario-controls">
+            <label>Prometheus Signal State
+              <select data-expected="all_503" data-hint="Both hosts × 2 endpoints return HTTP 503, keeping up == 0 on all 4 series.">
+                <option value="">-- Choose Signal --</option>
+                <option value="all_503">4 of 4 up==0 (503, 2m)</option>
+                <option value="one_down">2 of 4 up==0 (host dn)</option>
+                <option value="dropped">0 series; in inventory</option>
+                <option value="empty_200">up==1; 0-metric scrape</option>
+              </select>
+            </label>
+            <label>Panel / Alert Outcome
+              <select data-expected="silent" data-hint="Past the 1m demo wait with 0 healthy targets, CloudSiteSilent fires red.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="silent">Silent alert fires red</option>
+                <option value="degraded">Degraded warn (2 down)</option>
+                <option value="caught_inv">Silent fires (no data)</option>
+                <option value="samples_drop">up ok; Samples plunges</option>
+              </select>
+            </label>
+            <label>Root Cause &amp; Fix
+              <select data-expected="restore" data-hint="Restore the silenced site in the lab (or recover the real site tunnel).">
+                <option value="">-- Choose Fix --</option>
+                <option value="restore">Restore silent site up</option>
+                <option value="fix_host">Rebuild down connector</option>
+                <option value="sync_inv">Sync inventory PR diff</option>
+                <option value="fix_exp">Fix exporter collector</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="With 1 host down (2 endpoints up==0, 2 endpoints up==1) past the wait window, expected 4 > healthy 2 triggers CloudSiteDegraded (warn)—not Silent.">
+          <div class="scenario-title">Scenario B: One connector host at <code>site-tor1</code> fails for 2 minutes</div>
+          <div class="scenario-desc"><code>192.0.2.11</code> answers both endpoints (<code>up == 1</code>), while <code>192.0.2.12</code> fails both scrapes.</div>
+          <div class="scenario-controls">
+            <label>Prometheus Signal State
+              <select data-expected="one_down" data-hint="One failed connector drops 2 of the site's 4 scrape endpoints to up == 0.">
+                <option value="">-- Choose Signal --</option>
+                <option value="all_503">4 of 4 up==0 (503, 2m)</option>
+                <option value="one_down">2 of 4 up==0 (host dn)</option>
+                <option value="dropped">0 series; in inventory</option>
+                <option value="empty_200">up==1; 0-metric scrape</option>
+              </select>
+            </label>
+            <label>Panel / Alert Outcome
+              <select data-expected="degraded" data-hint="Partial loss (4 expected > 2 healthy) fires CloudSiteDegraded (severity: warn).">
+                <option value="">-- Choose Outcome --</option>
+                <option value="silent">Silent alert fires red</option>
+                <option value="degraded">Degraded warn (2 down)</option>
+                <option value="caught_inv">Silent fires (no data)</option>
+                <option value="samples_drop">up ok; Samples plunges</option>
+              </select>
+            </label>
+            <label>Root Cause &amp; Fix
+              <select data-expected="fix_host" data-hint="Investigate and rebuild the failed stateless connector host.">
+                <option value="">-- Choose Fix --</option>
+                <option value="restore">Restore silent site up</option>
+                <option value="fix_host">Rebuild down connector</option>
+                <option value="sync_inv">Sync inventory PR diff</option>
+                <option value="fix_exp">Fix exporter collector</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="Removing a site from targets.json leaves zero series for that site—absent() fails, yet cah_expected_targets unless on(site) still catches it and fires CloudSiteSilent.">
+          <div class="scenario-title">Scenario C: Site entries vanish from <code>targets.json</code> while remaining in <code>inventory.rules.yml</code></div>
+          <div class="scenario-desc">An accidental PR drops <code>site-tor2</code> from scrape discovery without updating expected inventory.</div>
+          <div class="scenario-controls">
+            <label>Prometheus Signal State
+              <select data-expected="dropped" data-hint="Prometheus produces zero series for the missing site, yet inventory still expects 4.">
+                <option value="">-- Choose Signal --</option>
+                <option value="all_503">4 of 4 up==0 (503, 2m)</option>
+                <option value="one_down">2 of 4 up==0 (host dn)</option>
+                <option value="dropped">0 series; in inventory</option>
+                <option value="empty_200">up==1; 0-metric scrape</option>
+              </select>
+            </label>
+            <label>Panel / Alert Outcome
+              <select data-expected="caught_inv" data-hint="unless on(site) matches missing sites with zero series and fires CloudSiteSilent.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="silent">Silent alert fires red</option>
+                <option value="degraded">Degraded warn (2 down)</option>
+                <option value="caught_inv">Silent fires (no data)</option>
+                <option value="samples_drop">up ok; Samples plunges</option>
+              </select>
+            </label>
+            <label>Root Cause &amp; Fix
+              <select data-expected="sync_inv" data-hint="Review the diff and keep targets.json and inventory.rules.yml generated in sync.">
+                <option value="">-- Choose Fix --</option>
+                <option value="restore">Restore silent site up</option>
+                <option value="fix_host">Rebuild down connector</option>
+                <option value="sync_inv">Sync inventory PR diff</option>
+                <option value="fix_exp">Fix exporter collector</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+
+        <div class="scenario-row" data-scenario data-ok-note="A broken exporter that returns HTTP 200 keeps up == 1 green. Watching the Samples scraped panel catches the sudden collapse in exported series immediately.">
+          <div class="scenario-title">Scenario D: An exporter returns HTTP <code>200</code> with almost zero metrics</div>
+          <div class="scenario-desc"><code>up</code> remains green (<code>1</code>), yet host panels suddenly go flat and lose key series.</div>
+          <div class="scenario-controls">
+            <label>Prometheus Signal State
+              <select data-expected="empty_200" data-hint="HTTP 200 keeps up == 1 even when the body yields nearly zero metric samples.">
+                <option value="">-- Choose Signal --</option>
+                <option value="all_503">4 of 4 up==0 (503, 2m)</option>
+                <option value="one_down">2 of 4 up==0 (host dn)</option>
+                <option value="dropped">0 series; in inventory</option>
+                <option value="empty_200">up==1; 0-metric scrape</option>
+              </select>
+            </label>
+            <label>Panel / Alert Outcome
+              <select data-expected="samples_drop" data-hint="Plain up stays 1, while the Samples scraped collection-health panel plunges.">
+                <option value="">-- Choose Outcome --</option>
+                <option value="silent">Silent alert fires red</option>
+                <option value="degraded">Degraded warn (2 down)</option>
+                <option value="caught_inv">Silent fires (no data)</option>
+                <option value="samples_drop">up ok; Samples plunges</option>
+              </select>
+            </label>
+            <label>Root Cause &amp; Fix
+              <select data-expected="fix_exp" data-hint="Debug the exporter's collector permissions or config to restore full metric output.">
+                <option value="">-- Choose Fix --</option>
+                <option value="restore">Restore silent site up</option>
+                <option value="fix_host">Rebuild down connector</option>
+                <option value="sync_inv">Sync inventory PR diff</option>
+                <option value="fix_exp">Fix exporter collector</option>
+              </select>
+            </label>
+          </div>
+          <div class="scenario-feedback"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>4. Retrieval Practice: Lock In the Concepts</h2>
+        <p>
+          Answer from memory before opening <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004</a>.
+        </p>
+      </div>
+
+      <section class="interactive-panel prose-wide" data-quiz>
+        <div class="interactive-header">
+          <h3>Concept Check (4 Questions)</h3>
+          <div>
+            <span class="badge-score" data-quiz-score>Score: 0 / 4 (0 answered)</span>
+            <button class="btn" type="button" data-quiz-reset>Reset Quiz</button>
+          </div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">1. Why does CAH avoid <code>absent(up{job="twingate-ztna"})</code> in multi-site alerting?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Failed scrapes keep their series alive at value 0, so absent() stays false rather than firing.">absent() triggers immediately whenever a single scrape returns zero.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="One healthy site keeps the job series alive, failed scrapes read 0, and missing sites lose their site label.">One live site keeps the job alive; zero series stay present on fail.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Prometheus retains series and marks stopped ones stale later; job labels do not vanish every scrape.">Prometheus deletes the job label after every 15-second scrape cycle.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Prometheus evaluates alert rules directly without depending on OpenSearch.">Grafana ignores absent() rules unless OpenSearch stores the metrics.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">2. Why does <code>CloudSiteSilent</code> use <code>unless</code> with <code>== 1</code> alongside <code>CloudSiteDegraded</code>'s <code>&gt;</code>?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="In PromQL, expected &gt; empty-vector produces an empty result and never fires when 0 targets are up.">Greater-than alerts automatically fire when the right side is empty.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Removing == 1 causes failed scrapes (up == 0) to satisfy the right-hand count and hide the outage.">Removing == 1 makes CloudSiteSilent catch degraded hosts much faster.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="unless compares inventory against healthy series—it fires specifically while the site stays in inventory.">unless only works after a site disappears from inventory.rules.yml.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="count(...) skips empty vectors under &gt;, and == 1 guarantees failed up==0 series still fire Silent.">Empty vectors skip &gt;; deleting == 1 blinds Silent to up==0 failures.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">3. Which panel detects an exporter returning HTTP <code>200</code> with almost no metrics, and why do means/sums mislead?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="Samples scraped tracks collection output while averages dilute bad hosts and sums mask dead peers.">Samples scraped spots empty 200s; means and sums hide dead hosts.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="HTTP 200 keeps up == 1 green even when almost zero metric samples are returned.">Target uptime gauges spot empty 200s because HTTP codes turn red.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Averages dilute 100% + 0% to 50%, hiding a saturated or failed host rather than isolating it.">Averages isolate a broken host by doubling CPU readings on peers.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="When one connector dies and the peer doubles traffic, the summed total stays flat.">Total byte sums drop to zero anytime one connector stops sending.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+
+        <div class="quiz-question" data-question>
+          <div class="quiz-prompt">4. Under the design's <code>for: 5m</code> wait, how do a 2-minute staggered reboot and a 12-minute dual-connector outage behave?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="The 5-minute wait absorbs brief reboots; a 12-minute total outage fires CloudSiteSilent past 5m.">A 2-minute reboot fires Silent immediately while 12m stays quiet.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Evaluation runs every 15s and fires Silent once all targets stay down past 5m.">Both outages stay hidden because Prometheus needs 15m evaluation.</button>
+            <button class="quiz-option" type="button" data-correct="true" data-rationale="One staggered reboot clears below 5m (and leaves a peer up); 12m of total loss fires Silent after 5m.">2m single reboot clears &lt;5m; 12m dual outage fires Silent at 5m.</button>
+            <button class="quiz-option" type="button" data-correct="false" data-rationale="Total loss keeps expected targets present with zero healthy targets, firing Silent—not just warn.">Both outages trigger warn only because the site label disappears.</button>
+          </div>
+          <div class="quiz-rationale"></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2>5. Follow-Up Questions &amp; Primary Sources</h2>
+        <p>
+          Questions entered below are saved locally in your browser and included automatically in both the clipboard <strong>Session Handback</strong> and pre-filled GitHub Issue link.
+        </p>
+        <textarea class="notes-area" aria-label="Follow-up questions for Lesson 0012 Session Handback" data-handback-notes placeholder="Ask a follow-up question for your teacher (e.g., How would you catch a brand-new cloud site that someone forgot to add to inventory.rules.yml?)"></textarea>
+
+        <p style="margin-top: 1.25rem;">
+          Primary sources verified in <a href="../RESOURCES.md">RESOURCES.md</a>:
+        </p>
+        <ul>
+          <li><strong>Operator &amp; Dashboard Guides:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Reading-a-Dashboard-as-an-Operator.md" target="_blank" rel="noopener">Reading a Dashboard as an Operator</a> &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Grafana-Dashboards.md" target="_blank" rel="noopener">Grafana Dashboards (3 Shipped)</a></li>
+          <li><strong>Local <code>$0</code> Lab &amp; Rules:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/docs/wiki/Lab-Demo-Monitoring-Stack.md" target="_blank" rel="noopener">Demo Monitoring Lab Guide</a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/scripts/demo_monitoring.sh" target="_blank" rel="noopener"><code>scripts/demo_monitoring.sh</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/labs/demo-monitoring/prometheus/inventory.rules.yml" target="_blank" rel="noopener"><code>inventory.rules.yml</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/labs/demo-monitoring/prometheus/alerts.rules.yml" target="_blank" rel="noopener"><code>alerts.rules.yml</code></a></li>
+          <li><strong>Dashboards &amp; Tests:</strong> <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/dashboards/cah_sites_overview.json" target="_blank" rel="noopener"><code>cah_sites_overview.json</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/dashboards/cah_droplet_health.json" target="_blank" rel="noopener"><code>cah_droplet_health.json</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/dashboards/cah_wazuh_agents.json" target="_blank" rel="noopener"><code>cah_wazuh_agents.json</code></a>, <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_demo_monitoring.py" target="_blank" rel="noopener"><code>tests/test_demo_monitoring.py</code></a>, &amp; <a href="https://github.com/ChiefGyk3D/Clouds-Against-Humanity/blob/main/tests/test_dashboards.py" target="_blank" rel="noopener"><code>tests/test_dashboards.py</code></a></li>
+          <li><strong>Phase 4 Quick Lookup:</strong> <a href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Reference Sheet 0004 — Detection, Telemetry &amp; Defensive Ops Runbook</a></li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <aside class="drawer" id="refDrawer" aria-label="Reference Sheet 0004 Drawer">
+    <div class="drawer-header">
+      <strong style="color: var(--accent-ink);">Reference Sheet 0004 · Silent-Site Triage</strong>
+      <button class="btn" type="button" data-drawer-close>Close</button>
+    </div>
+    <p style="font-size: 0.86rem; color: var(--ink-muted);">Synthetic lab commands &amp; alert rules:</p>
+    <pre><code>scripts/demo_monitoring.sh up
+scripts/demo_monitoring.sh silent-site site-tor2
+scripts/demo_monitoring.sh test
+scripts/demo_monitoring.sh restore-site &amp;&amp; scripts/demo_monitoring.sh down
+Ports: Grafana 127.0.0.1:3300 | Prom :9190
+Wait:  for: 1m (demo) / 5m (real design)</code></pre>
+    <p style="font-size: 0.84rem; color: var(--ink-muted);">
+      <strong>Silent Rule Check:</strong> Deleting <code>== 1</code> from <code>CloudSiteSilent</code> breaks <code>up == 0</code> detection—run <code>promtool test rules</code> after any edit.
+    </p>
+    <p style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      <a class="btn" href="../reference/0004-detection-telemetry-and-defensive-ops-runbook.html">Open Full Reference Sheet 0004</a>
+      <a class="btn" href="../reference/0003-stride-attack-atlas-boundary-checklist.html">Open Reference Sheet 0003</a>
+      <a class="btn" href="../reference/0002-iac-policy-secrets-pipeline.html">Open Reference Sheet 0002</a>
+      <a class="btn" href="../reference/0001-ztna-firewall-hardening-matrix.html">Open Reference Sheet 0001</a>
+    </p>
+  </aside>
+
+  <div class="handback-bar">
+    <div class="handback-inner">
+      <div class="handback-status">
+        <strong>Session Handback:</strong> <span data-handback-summary>Complete exercises above to build your Session Handback.</span>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button class="btn btn-primary" type="button" data-copy-handback>Copy /teach Handback</button>
+        <a class="btn" href="https://github.com/GCherry/teach/issues/new" target="_blank" rel="noopener" data-issue-handback>Submit via GitHub Issue ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../assets/quiz.js"></script>
+</body>
+</html>
