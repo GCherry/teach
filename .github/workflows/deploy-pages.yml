@@ -28,11 +28,14 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run build-site unit tests
+      - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
       - name: Build static Teach site
         run: python bin/build-teach-site.py --root . --out dist
+
+      - name: Validate course integrity, quiz parity, and plan hygiene
+        run: python bin/validate-courses.py --root . --dist dist
 
       - name: Configure Pages
         if: github.event_name != 'pull_request'
