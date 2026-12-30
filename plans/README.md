@@ -10,7 +10,7 @@ Update a plan's In-Flight row in the same PR whenever a phase merges, and move t
 
 | Plan | Issue / PR | Branch | Purpose |
 |---|---|---|---|
-| _(none currently in flight)_ | — | — | Completed plans live in [`archive/`](archive/README.md). |
+| [upgrade-pages-actions-node24.md](upgrade-pages-actions-node24.md) | [#45](https://github.com/GCherry/teach/issues/45) | `chore/upgrade-pages-actions-node24` | Upgrade `deploy-pages.yml` GitHub Actions to Node 24 majors and add monthly Dependabot config. |
 
 ## Completed & Archived Plans
 
