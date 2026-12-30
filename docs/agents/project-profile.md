@@ -17,7 +17,7 @@ python3 <chill-hq>/bin/guard.py --check-profile --root <teach-repo> --require-pr
 
 ## Ask First
 
-- Modifying `bin/build-teach-site.py`, `bin/validate-courses.py`, GitHub Pages deployment workflows (`.github/workflows/`), site-wide layout templates, or root `AGENTS.md` without an approved plan (Risk: High)
+- Modifying `bin/build-teach-site.py`, `bin/validate-courses.py` (once #22 lands), GitHub Pages deployment workflows (`.github/workflows/`), site-wide layout templates, or root `AGENTS.md` without an approved plan (Risk: High)
 - Destructive git history rewrites on `main` or deletion of published Courses under `courses/` (Risk: Critical)
 
 ## Specialty Roles

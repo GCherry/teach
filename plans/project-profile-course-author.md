@@ -123,12 +123,26 @@ Status: Complete
 - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --role docs --root /home/antigravity/GCherry/teach` → exit `0` (`[PASS] Role 'docs' write-scope check passed.`).
 - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --check-probes --root /home/antigravity/GCherry/teach` → exit `0` (`[PASS] Zero [DEBUG-...] probes detected.`).
 - Specialty write-scope checks:
-  - `guard.py --role course-author --files courses/cloud-security-architecture/MISSION.md` → exit `0` (`[PASS] Role 'course-author' write-scope check passed.`).
-  - `guard.py --role course-author --files bin/build-teach-site.py` → exit `1` (`course-author: out-of-scope file 'bin/build-teach-site.py'`).
-  - `guard.py --role security-auditor --files courses/cloud-security-architecture/MISSION.md` → exit `1` (`security-auditor is strictly read-only; unexpected modified file: courses/cloud-security-architecture/MISSION.md`).
-  - `guard.py --role security-auditor --files` → exit `0` (`[PASS] Role 'security-auditor' write-scope check passed.`).
+  - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --role course-author --root /home/antigravity/GCherry/teach --files courses/cloud-security-architecture/MISSION.md` → exit `0` (`[PASS] Role 'course-author' write-scope check passed.`).
+  - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --role course-author --root /home/antigravity/GCherry/teach --files bin/build-teach-site.py` → exit `1` (`course-author: out-of-scope file 'bin/build-teach-site.py'`).
+  - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --role security-auditor --root /home/antigravity/GCherry/teach --files courses/cloud-security-architecture/MISSION.md` → exit `1` (`security-auditor is strictly read-only; unexpected modified file: courses/cloud-security-architecture/MISSION.md`).
+  - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --role security-auditor --root /home/antigravity/GCherry/teach --files` → exit `0` (`[PASS] Role 'security-auditor' write-scope check passed.`).
 - `python3 bin/build-teach-site.py --out dist && python3 -m unittest discover -s tests -v && rm -rf dist` → exit `0` (`Built Teach portal with 3 course(s) into dist`, `Ran 3 tests in 0.034s`, `OK`).
-- Glossary `_Avoid_` scan (via `chill-hq/bin/_repo.py` `parse_glossary_avoid_terms`), relative Markdown link check, and Invariant-14 dry-run `Decision Block` check for Issue `#10` → exit `0` (`[PASS] Zero teach/GLOSSARY.md _Avoid_ terms in new/edited prose.`, `[PASS] 27 relative Markdown links verified across 13 files.`, `[PASS] Dry-run Decision Block for #10 passes Invariant 14 checks.`).
+- Glossary `_Avoid_` scan (using `chill-hq/bin/_repo.py` `parse_glossary_avoid_terms`; strips fenced blocks, inline code, `Basis / Notes` table header, and `GitHub Pages` proper name across `docs/agents/project-profile.md`, `plans/project-profile-course-author.md`, and new/edited `AGENTS.md` lines containing `project-profile.md`, `### Project profile`, or `Coordinator routing`):
+  ```sh
+  python3 -c "import re,sys; from pathlib import Path; sys.path.insert(0,'/home/antigravity/GCherry/chill-hq/bin'); from _repo import parse_glossary_avoid_terms; r=Path('/home/antigravity/GCherry/teach'); terms=parse_glossary_avoid_terms(r/'GLOSSARY.md'); pats=[(t,re.compile(rf'(?<![A-Za-z0-9_]){re.escape(t)}(?![A-Za-z0-9_])',re.I)) for t in terms]; fc=re.compile(r'\x60\x60\x60.*?\x60\x60\x60',re.S); ic=re.compile(r'\x60[^\x60]*\x60'); ag='\n'.join(l for l in (r/'AGENTS.md').read_text().splitlines() if any(k in l for k in ('project-profile.md','### Project profile','Coordinator routing'))); targets=[('docs/agents/project-profile.md',(r/'docs/agents/project-profile.md').read_text()),('plans/project-profile-course-author.md',(r/'plans/project-profile-course-author.md').read_text()),('AGENTS.md(added)',ag)]; hits=[(lbl,i,t,l.strip()) for lbl,txt in targets for i,l in enumerate(fc.sub(lambda m:'\n'*m.group(0).count('\n'),txt).splitlines(),1) for m in [ic.sub(' ',l).replace('Basis / Notes',' ').replace('GitHub Pages',' ')] for t,p in pats if p.search(m)]; assert not hits, hits; print(f'[PASS] 0 _Avoid_ hits across {len(targets)} targets ({len(terms)} terms)')"
+  ```
+  → exit `0` (`[PASS] 0 _Avoid_ hits across 3 targets (22 terms)`).
+- Relative Markdown link check (all `*.md` at repo root plus `docs/` and `plans/`, stripping fenced blocks and ignoring `http://`, `https://`, `mailto:`, `file://`):
+  ```sh
+  python3 -c "import re; from pathlib import Path; r=Path('/home/antigravity/GCherry/teach'); mds=sorted([*r.glob('*.md'),*(r/'docs').rglob('*.md'),*(r/'plans').rglob('*.md')]); fc=re.compile(r'\x60\x60\x60.*?\x60\x60\x60',re.S); lr=re.compile(r'(?<!\!)\[[^\]]*\]\(([^)#\s]+)(?:#[^)\s]*)?\)'); links=[(m.relative_to(r),t) for m in mds for t in lr.findall(fc.sub('',m.read_text())) if not t.startswith(('http://','https://','mailto:','file://'))]; broken=[(str(m),t) for m,t in links if not (r/m).parent.joinpath(t).resolve().exists()]; assert not broken, broken; print(f'[PASS] {len(links)} relative links across {len(mds)} files')"
+  ```
+  → exit `0` (`[PASS] 27 relative links across 13 files`: `AGENTS.md`, `CLAUDE.md`, `GLOSSARY.md`, `README.md`, `docs/agents/{domain,issue-tracker,project-profile,triage-labels}.md`, `plans/{README,project-profile-course-author}.md`, `plans/archive/{README,cloud-security-architecture,mcp-architecture-course}.md`).
+- Dry-run `Decision Block` Invariant-14 contract check (local mirror of `chill-hq/bin/validate.py` `validate_coordinator_contracts` rules against the `text` block below, since Invariant 14 only scans `chill-hq/.agents/skills/coordinator/sample-requests.md`):
+  ```sh
+  python3 -c "import re; from pathlib import Path; txt=Path('/home/antigravity/GCherry/teach/plans/project-profile-course-author.md').read_text(); b=re.search(r'\x60\x60\x60text\n(.*?)\n\x60\x60\x60',txt,re.S).group(1); p={k.strip():v.strip() for k,v in (l.split(':',1) for l in b.splitlines())}; req=('Request','Mode','Role','Basis','Risk','Ask first','Checked'); assert all(p.get(k) for k in req), p; assert p['Mode'] in {'route-only','live'}; assert re.match(r'^Specialty:\s+[A-Za-z][A-Za-z0-9 _-]*$',p['Role']); assert p['Basis'].startswith('rule \"'); assert re.split(r'[\s—-]+',p['Risk'],maxsplit=1)[0] in {'Low','Medium','High','Critical'}; print('[PASS] Dry-run Decision Block passes Invariant-14 contract rules')"
+  ```
+  → exit `0` (`[PASS] Dry-run Decision Block passes Invariant-14 contract rules`).
 - `python3 /home/antigravity/GCherry/chill-hq/bin/validate.py` → exit `0` (`18/18` invariants passed; `PyYAML`, `shellcheck`, and `pwsh` skipped locally per validator output).
 
 #### Dry-Run Coordinator Decision Block (Lesson Issue `#10`)
@@ -140,12 +154,12 @@ Role:      Specialty: Course Author
 Basis:     rule "Authoring or updating `/teach` Courses, Lessons, Reference Sheets, Learning Records, `MISSION.md`, `RESOURCES.md`, `NOTES.md`, quizzes, or `assets/` under `courses/` (`courses/**`)" (docs/agents/project-profile.md)
 Risk:      Medium — scoped Lesson authoring under `courses/` (`balanced` tier); hands back to Reviewer (optional `Specialty: Security Auditor` axis for security guidance)
 Ask first: no
-Checked:   AGENTS.md, GLOSSARY.md, docs/agents/project-profile.md (validated via chill-hq/bin/guard.py --check-profile --require-profile), git status --short --branch
+Checked:   AGENTS.md, GLOSSARY.md, plans/README.md, docs/agents/project-profile.md (validated via chill-hq/bin/guard.py --check-profile --require-profile), git status --short --branch
 ```
 
 #### Phase Summary
 
-Completed Dec 30, 2026 05:06:31 AM PST. Created `docs/agents/project-profile.md` (6 canonical sections, `Specialty: Course Author`, `Specialty: Security Auditor`, zero wildcards in `Write scope`, truthful `#22` fallback) and linked it from `AGENTS.md` (directory table + `### Project profile`). All guard, specialty-scope positive/negative, site-build, unit-test, and `chill-hq` 18-invariant checks exited `0`.
+Completed Dec 30, 2026 05:06:31 AM PST (verification commands tightened in Round 1 fix). Created `docs/agents/project-profile.md` (6 canonical sections, `Specialty: Course Author`, `Specialty: Security Auditor`, zero wildcards in `Write scope`, truthful `#22` fallback) and linked it from `AGENTS.md` (directory table + `### Project profile`). All guard, specialty-scope positive/negative, site-build, unit-test, glossary, link, Decision Block, and `chill-hq` 18-invariant checks passed as expected (exit `0` for positive checks and exit `1` for negative scope assertions).
 
 ## Wave 2: Review, Acceptance Check, Plan Archive & Merge <!-- serial -->
 
