@@ -2,7 +2,7 @@
 
 **Origin:** Dec 30, 2026 — GitHub Issue [#45](https://github.com/GCherry/teach/issues/45) (observed in post-merge run [#52831196039](https://github.com/GCherry/teach/actions/runs/52831196039) after PR `#44` / `8c7daa6`)
 
-Upgrade the 5 official GitHub Actions in [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) to their `node24`-native major releases, add a monthly `.github/dependabot.yml` configuration for `github-actions`, add a zero-dependency stdlib workflow regression test in `tests/test_deploy_pages_workflow.py`, and verify zero Node.js 20 deprecation annotations on both PR `build` and post-merge `main` `build` + `deploy` runs.
+Upgrade the 5 official GitHub Actions in [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) to their `node24`-native major releases, add a monthly `.github/dependabot.yml` configuration for `github-actions`, add a zero-dependency stdlib workflow regression test in `tests/test_deploy_pages_workflow.py`, and verify zero Node.js 20 deprecation annotations on both PR `build` and post-merge `main` `build` + `deploy` runs.
 
 ## For Future Agents
 
@@ -12,11 +12,11 @@ status; write **Phase Summary**; record **Verification Plan** results. When all
 phases are done, fill **Final Recap** and **Deployment Plan**, then archive this
 file per the real-work skill (Section 3).
 
-**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [`AGENTS.md`](../AGENTS.md) and [`docs/agents/project-profile.md`](../docs/agents/project-profile.md) before building or testing.
+**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [`AGENTS.md`](../../AGENTS.md) and [`docs/agents/project-profile.md`](../../docs/agents/project-profile.md) before building or testing.
 
 **Branch:** `chore/upgrade-pages-actions-node24` off `origin/main` (`8c7daa6`).
 
-**Domain docs:** [`GLOSSARY.md`](../GLOSSARY.md), [`docs/agents/issue-tracker.md`](../docs/agents/issue-tracker.md), [`docs/agents/project-profile.md`](../docs/agents/project-profile.md).
+**Domain docs:** [`GLOSSARY.md`](../../GLOSSARY.md), [`docs/agents/issue-tracker.md`](../../docs/agents/issue-tracker.md), [`docs/agents/project-profile.md`](../../docs/agents/project-profile.md).
 
 **Related skills:** `coordinator`, `real-work`, `tdd`, `code-review`, `triage`.
 
@@ -79,8 +79,8 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
 **Triggered by:** Coordinator (`Engineering`) — Dec 30, 2026 01:01:16 PM PST
 
 - [x] Red (`tdd`): Create `tests/test_deploy_pages_workflow.py` (stdlib only) enforcing minimum `node24` action majors (`>=`) across `.github/workflows/*.yml` and monthly `.github/dependabot.yml` config; confirmed Red against `8c7daa6` (`5` Node 20 action failures + missing `.github/dependabot.yml`).
-- [x] Green: Upgrade all 5 action tags in [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) to `actions/checkout@v7`, `actions/setup-python@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
-- [x] Green: Create [`.github/dependabot.yml`](../.github/dependabot.yml) (`version: 2`, `package-ecosystem: "github-actions"`, `directory: "/"`, `schedule.interval: "monthly"`).
+- [x] Green: Upgrade all 5 action tags in [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) to `actions/checkout@v7`, `actions/setup-python@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
+- [x] Green: Create [`.github/dependabot.yml`](../../.github/dependabot.yml) (`version: 2`, `package-ecosystem: "github-actions"`, `directory: "/"`, `schedule.interval: "monthly"`).
 - [x] Run Stage 4 checks (`unittest`, `build-teach-site.py` + `validate-courses.py`, standalone `validate-courses.py`, `guard.py --check-probes`, `guard.py --role engineering`), tick AC #1 on Issue `#45`, and complete plan write-back.
 
 #### Verification Plan
@@ -95,7 +95,7 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
 
 #### Phase Summary
 
-Completed Dec 30, 2026 01:01:16 PM PST. Added stdlib-only [`tests/test_deploy_pages_workflow.py`](../tests/test_deploy_pages_workflow.py) (verified Red first against `8c7daa6`), upgraded all 5 official GitHub Actions in [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) to `node24`-native major releases (`checkout@v7`, `setup-python@v7`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`), and added monthly [`.github/dependabot.yml`](../.github/dependabot.yml) for `github-actions`. All Stage 4 checks exited `0` (`16/16` unit tests). Handing off to **Reviewer** (`L2`) and **Planner** (`T4`), leaving archival and live zero-annotation verification to **Release**.
+Completed Dec 30, 2026 01:01:16 PM PST. Added stdlib-only [`tests/test_deploy_pages_workflow.py`](../../tests/test_deploy_pages_workflow.py) (verified Red first against `8c7daa6`), upgraded all 5 official GitHub Actions in [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) to `node24`-native major releases (`checkout@v7`, `setup-python@v7`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`), and added monthly [`.github/dependabot.yml`](../../.github/dependabot.yml) for `github-actions`. All Stage 4 checks exited `0` (`16/16` unit tests). Handing off to **Reviewer** (`L2`) and **Planner** (`T4`), leaving archival and live zero-annotation verification to **Release**.
 
 ## Final Recap
 
