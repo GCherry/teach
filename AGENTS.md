@@ -11,7 +11,7 @@ Instructions for any coding or teaching agent working in `GCherry/teach` (Google
 | `courses/<topic>/` | Self-contained `/teach` workspace (`MISSION.md`, `RESOURCES.md`, `NOTES.md`, `learning-records/*.md`, `lessons/*.html`, `reference/*.html`, `assets/*`). |
 | `bin/` | Build and validation scripts (e.g., `bin/build-teach-site.py`). |
 | `tests/` | Automated `unittest` suite verifying static site generation without mutating raw markdown sources. |
-| `docs/agents/` | Agent-facing configuration (`issue-tracker.md`, `triage-labels.md`, `domain.md`). |
+| `docs/agents/` | Agent-facing configuration (`project-profile.md`, `issue-tracker.md`, `triage-labels.md`, `domain.md`). |
 | `GLOSSARY.md` | Canonical domain vocabulary for `Teach`. |
 | `.agents/skills`, `.claude/skills`, `.cursor/skills` | Git-ignored local NTFS junctions / symlinks pointing to `chill-hq/.agents/skills/`. **Never commit copies of shared skills here.** |
 
@@ -33,6 +33,10 @@ python -m unittest discover -s tests
 ### Shared skills
 
 Shared skills (`coordinator`, `real-work`, `teach`, `triage`, `code-review`, `tdd`, etc.) live in `chill-hq/.agents/skills/` and are linked locally (not copied) per `chill-hq/docs/agents/repo-onboarding.md`.
+
+### Project profile
+
+Coordinator routing, Ask-First gates, and specialty Roles (`Specialty: Course Author` as default Role for `courses/`, `Specialty: Security Auditor` as optional `Reviewer` axis for security-guidance **Lessons**, while `bin/`, `tests/`, and `.github/` stay in `Engineering`): [docs/agents/project-profile.md](docs/agents/project-profile.md).
 
 ### Issue tracker
 
