@@ -10,7 +10,7 @@ Update a plan's In-Flight row in the same PR whenever a phase merges, and move t
 
 | Plan | Issue / PR | Branch | Purpose |
 |---|---|---|---|
-| [validate-courses.md](validate-courses.md) | [#22](https://github.com/GCherry/teach/issues/22) | `feature/validate-courses` | Automated Course HTML link/anchor, quiz-parity, `<select>` default, and `plans/` archival hygiene validator + CI gate. |
+| _(none currently in flight)_ | — | — | Completed plans live in [`archive/`](archive/README.md). |
 
 ## Completed & Archived Plans
 

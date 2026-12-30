@@ -2,7 +2,7 @@
 
 **Origin:** Dec 30, 2026 — GitHub Issue [#22](https://github.com/GCherry/teach/issues/22) (Weekly Multi-Repo Retro 2026-11-22 → 2026-11-29, Finding 2, `Bucket 1: Automated Check`)
 
-Implement a zero-dependency Python stdlib validator ([`bin/validate-courses.py`](../bin/validate-courses.py)) with unit tests in `tests/` and wire it into [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) to catch broken local `href`/`src` links and `#fragment` anchors, skewed quiz options, clustered correct-answer indices, non-empty `<select>` defaults, and `plans/` archival or index drift on every pull request and push to `main`.
+Implement a zero-dependency Python stdlib validator ([`bin/validate-courses.py`](../../bin/validate-courses.py)) with unit tests in `tests/` and wire it into [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) to catch broken local `href`/`src` links and `#fragment` anchors, skewed quiz options, clustered correct-answer indices, non-empty `<select>` defaults, and `plans/` archival or index drift on every pull request and push to `main`.
 
 ## For Future Agents
 
@@ -12,11 +12,11 @@ status; write **Phase Summary**; record **Verification Plan** results. When all
 phases are done, fill **Final Recap** and **Deployment Plan**, then archive this
 file per the real-work skill (Section 3).
 
-**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [`AGENTS.md`](../AGENTS.md) and [`docs/agents/project-profile.md`](../docs/agents/project-profile.md) before building or testing.
+**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [`AGENTS.md`](../../AGENTS.md) and [`docs/agents/project-profile.md`](../../docs/agents/project-profile.md) before building or testing.
 
 **Branch:** `feature/validate-courses` off `origin/main` (`8b9a06c`).
 
-**Domain docs:** [`GLOSSARY.md`](../GLOSSARY.md), [`docs/agents/issue-tracker.md`](../docs/agents/issue-tracker.md), [`docs/agents/project-profile.md`](../docs/agents/project-profile.md).
+**Domain docs:** [`GLOSSARY.md`](../../GLOSSARY.md), [`docs/agents/issue-tracker.md`](../../docs/agents/issue-tracker.md), [`docs/agents/project-profile.md`](../../docs/agents/project-profile.md).
 
 **Related skills:** `coordinator`, `real-work`, `tdd` (vertical Red → Green verification), `code-review` (two-axis pre-merge review), `triage`.
 
@@ -96,7 +96,7 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
 - [x] Slice 4 (`tdd`): Varied correct-answer index distribution across quiz questions.
 - [x] Slice 5 (`tdd`): HTML5 `<select>` effective initial value `""` enforcement (including missing `value` attribute and all-disabled options).
 - [x] Slice 6 (`tdd`): `plans/` vs. `plans/archive/` duplicate check, `README.md` index completeness, relative Markdown link validation outside code fences/spans, internal dataclass refactor (`_Quiz`, `_QuizQuestion`, `_QuizOption`, `_SelectControl`, `_SelectOption`), and live-repository integration test.
-- [x] Wire `python bin/validate-courses.py --root . --dist dist` into [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) and rename test step to `Run unit tests`.
+- [x] Wire `python bin/validate-courses.py --root . --dist dist` into [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) and rename test step to `Run unit tests`.
 - [x] Complete Stage 4 checks, probe scan, role-scope guard, self-review, Issue `#22` checkbox sync (ACs #2 and #3; AC #4 awaits PR CI green), and plan write-back.
 
 #### Verification Plan
@@ -111,15 +111,15 @@ Status: Complete <!-- Not Started | In Progress | Complete | Abandoned -->
 
 #### Phase Summary
 
-Completed Dec 30, 2026 05:38:42 AM PST. Implemented zero-dependency stdlib validator [`bin/validate-courses.py`](../bin/validate-courses.py) (`chmod +x`) using typed internal dataclasses (`_Quiz`, `_QuizQuestion`, `_QuizOption`, `_SelectControl`, `_SelectOption`) behind the single deep `validate_repo()` + `main()` seam, added 11 TDD regression tests in [`tests/test_validate_courses.py`](../tests/test_validate_courses.py) covering every failing/passing invariant plus the live repository, and wired `python bin/validate-courses.py --root . --dist dist` into [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) (`Run unit tests` + validator step). Removed `from __future__ import annotations` from `bin/validate-courses.py` so `@dataclass` loads cleanly under `importlib.util.module_from_spec` without requiring callers to register `sys.modules`. All Stage 4 checks passed with `exit code 0`. Handing off to **Reviewer** (`L2` two-axis read-only review) and **Planner** (`T4` Acceptance Check), leaving archival to **Release** (`Mode 1 — pre-merge`).
+Completed Dec 30, 2026 05:38:42 AM PST. Implemented zero-dependency stdlib validator [`bin/validate-courses.py`](../../bin/validate-courses.py) (`chmod +x`) using typed internal dataclasses (`_Quiz`, `_QuizQuestion`, `_QuizOption`, `_SelectControl`, `_SelectOption`) behind the single deep `validate_repo()` + `main()` seam, added 11 TDD regression tests in [`tests/test_validate_courses.py`](../../tests/test_validate_courses.py) covering every failing/passing invariant plus the live repository, and wired `python bin/validate-courses.py --root . --dist dist` into [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) (`Run unit tests` + validator step). Removed `from __future__ import annotations` from `bin/validate-courses.py` so `@dataclass` loads cleanly under `importlib.util.module_from_spec` without requiring callers to register `sys.modules`. All Stage 4 checks passed with `exit code 0`. Handing off to **Reviewer** (`L2` two-axis read-only review) and **Planner** (`T4` Acceptance Check), leaving archival to **Release** (`Mode 1 — pre-merge`).
 
 ## Final Recap
 
 - **Scope delivered (`GCherry/teach#22`):**
-  - Added [`bin/validate-courses.py`](../bin/validate-courses.py) (Python 3.12 stdlib only, zero external dependencies) enforcing: (1) local `href`/`src` validity, empty/`#`/`javascript:`/root-relative rejection, same-document and cross-document `#fragment` anchor verification, and lexical path-confinement before `.resolve()`; (2) quiz structural integrity, dual length parity (`word_spread <= 4` **OR** `char_spread <= 8`, preserving all 16 shipped **Lessons** untouched), and varied correct-answer positions; (3) HTML5 `<select>` effective initial value `""` (including missing `value` attributes and all-disabled option lists); and (4) `plans/` vs. `plans/archive/` duplicate detection, `README.md` index completeness, and relative Markdown link checks outside code fences and inline code spans.
-  - Added [`tests/test_validate_courses.py`](../tests/test_validate_courses.py) (`11` tests across all 6 vertical TDD slices plus live-repository verification; `14/14` total with `test_build_teach_site.py`).
-  - Wired `python bin/validate-courses.py --root . --dist dist` into [`.github/workflows/deploy-pages.yml`](../.github/workflows/deploy-pages.yml) on both `pull_request` and `push` to `main`.
-- **Follow-up left separate:** Update the parenthetical `(once #22 lands)` note in [`docs/agents/project-profile.md`](../docs/agents/project-profile.md) after `#22` merges (kept untouched here to stay strictly inside approved plan scope).
+  - Added [`bin/validate-courses.py`](../../bin/validate-courses.py) (Python 3.12 stdlib only, zero external dependencies) enforcing: (1) local `href`/`src` validity, empty/`#`/`javascript:`/root-relative rejection, same-document and cross-document `#fragment` anchor verification, and lexical path-confinement before `.resolve()`; (2) quiz structural integrity, dual length parity (`word_spread <= 4` **OR** `char_spread <= 8`, preserving all 16 shipped **Lessons** untouched), and varied correct-answer positions; (3) HTML5 `<select>` effective initial value `""` (including missing `value` attributes and all-disabled option lists); and (4) `plans/` vs. `plans/archive/` duplicate detection, `README.md` index completeness, and relative Markdown link checks outside code fences and inline code spans.
+  - Added [`tests/test_validate_courses.py`](../../tests/test_validate_courses.py) (`11` tests across all 6 vertical TDD slices plus live-repository verification; `14/14` total with `test_build_teach_site.py`).
+  - Wired `python bin/validate-courses.py --root . --dist dist` into [`.github/workflows/deploy-pages.yml`](../../.github/workflows/deploy-pages.yml) on both `pull_request` and `push` to `main`.
+- **Follow-up left separate:** Update the parenthetical `(once #22 lands)` note in [`docs/agents/project-profile.md`](../../docs/agents/project-profile.md) after `#22` merges (kept untouched here to stay strictly inside approved plan scope).
 
 ## Deployment Plan
 
