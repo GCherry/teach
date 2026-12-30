@@ -10,7 +10,7 @@ Update a plan's In-Flight row in the same PR whenever a phase merges, and move t
 
 | Plan | Issue / PR | Branch | Purpose |
 |---|---|---|---|
-| [project-profile-course-author.md](project-profile-course-author.md) | [#30](https://github.com/GCherry/teach/issues/30) | `feature/project-profile-course-author` | Add validated 6-section `docs/agents/project-profile.md` routing `courses/` to `Specialty: Course Author` and declaring `Specialty: Security Auditor`, plus `AGENTS.md` pointer. |
+| _(none currently in flight)_ | — | — | Completed plans live in [`archive/`](archive/README.md). |
 
 ## Completed & Archived Plans
 

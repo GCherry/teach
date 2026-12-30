@@ -12,11 +12,11 @@ status; write **Phase Summary**; record **Verification Plan** results. When all
 phases are done, fill **Final Recap** and **Deployment Plan**, then archive this
 file per the `real-work` skill (Section 3).
 
-**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [AGENTS.md](../AGENTS.md) before building or testing.
+**Repo:** `GCherry/teach` (`/home/antigravity/GCherry/teach`) — read [AGENTS.md](../../AGENTS.md) before building or testing.
 
 **Branch:** `feature/project-profile-course-author` off `origin/main` (`60695fb471eb27b5eb1049931f15d0c75ed1e623`).
 
-**Domain docs:** [GLOSSARY.md](../GLOSSARY.md), [docs/agents/issue-tracker.md](../docs/agents/issue-tracker.md), [docs/agents/triage-labels.md](../docs/agents/triage-labels.md), [docs/agents/domain.md](../docs/agents/domain.md), plus `chill-hq/docs/agents/project-profile.template.md` and `chill-hq/docs/agents/model-tiers.md`.
+**Domain docs:** [GLOSSARY.md](../../GLOSSARY.md), [docs/agents/issue-tracker.md](../../docs/agents/issue-tracker.md), [docs/agents/triage-labels.md](../../docs/agents/triage-labels.md), [docs/agents/domain.md](../../docs/agents/domain.md), plus `chill-hq/docs/agents/project-profile.template.md` and `chill-hq/docs/agents/model-tiers.md`.
 
 **Related skills:** `coordinator`, `real-work`, `writing-for-agents`, `code-review`.
 
@@ -42,7 +42,7 @@ file per the `real-work` skill (Section 3).
 | Canonical 6-Section Schema | Strictly use the 6 canonical sections validated by `chill-hq/bin/_policy.py`: `Routing Rules`, `Ask First`, `Specialty Roles`, `Model-Tier Overrides`, `Role Write-Scope Overrides`, `Auto-Merge Whitelist`. |
 | Wildcard-Free `Write scope` | Use `- Write scope: \`courses/\`` (trailing `/`, never `courses/**`) under `### Course Author`, because `_validate_override_path` rejects `*`, `?`, `<`, `>`. |
 | `Specialty: Security Auditor` Handoff | Declare `Security Auditor` as `read-only` at `frontier` tier with `Hands back to: Reviewer` so it serves as an optional **Reviewer** security-accuracy axis for security-guidance **Lessons** and **Reference Sheets**. |
-| Domain Vocabulary Compliance | Honor [GLOSSARY.md](../GLOSSARY.md) canonical terms (**Course**, **Mission**, **Lesson**, **Reference Sheet**, **Learning Record**, **Session Handback**, **Zone of Proximal Development**) and omit `_Avoid_` synonyms. |
+| Domain Vocabulary Compliance | Honor [GLOSSARY.md](../../GLOSSARY.md) canonical terms (**Course**, **Mission**, **Lesson**, **Reference Sheet**, **Learning Record**, **Session Handback**, **Zone of Proximal Development**) and omit `_Avoid_` synonyms. |
 | Scope Boundary | Do not implement `bin/validate-courses.py` (`#22`) or edit `chill-hq` Coordinator skills (`chill-hq#86`) in this PR. |
 
 ## Grill
@@ -167,29 +167,40 @@ Completed Dec 30, 2026 05:06:31 AM PST (verification commands tightened in Round
 
 ### Phase 2: Independent Verification, PR CI, Comments & Merge
 
-Status: Not Started
-**Triggered by:** Coordinator (Release) — Dec 30, 2026 05:05:28 AM PST
+Status: Complete
+**Triggered by:** Coordinator (Release) — Dec 30, 2026 05:13:03 AM PST
 
-- [ ] Read-only **Reviewer** (`L2`) two-axis verdict (`Standards` + `Spec`) returns `0` blocking findings at verified `HEAD` SHA.
-- [ ] Read-only **Planner** `Acceptance Check` (`T4`) grades every checkbox and Issue `#30` criterion `met`.
-- [ ] Fill `## Final Recap` and `## Deployment Plan`, archive plan to `plans/archive/project-profile-course-author.md`, and update `plans/README.md` + `plans/archive/README.md`.
-- [ ] Open PR closing `#30`, sync Issue `#30` checkboxes, watch CI checks to green, address any PR comments/reviews, and squash-merge pinned to `expectedHeadSha`.
-- [ ] Confirm after-merge `Deploy Teach to GitHub Pages` run on `main` succeeds, strip `work-started` from `#30`, publish final comment, and clean local/remote branch state.
+- [x] Read-only **Reviewer** (`L2`) two-axis verdict (`Standards` + `Spec`) returns `0` blocking findings at verified `HEAD` SHA (`be2c736`).
+- [x] Read-only **Planner** `Acceptance Check` (`T4`) grades every checkbox and Issue `#30` criterion `met`.
+- [x] Fill `## Final Recap` and `## Deployment Plan`, archive plan to `plans/archive/project-profile-course-author.md`, and update `plans/README.md` + `plans/archive/README.md`.
+- [ ] Open PR closing `#30`, sync Issue `#30` checkboxes, watch CI checks to green, address any PR comments/reviews, and squash-merge pinned to `expectedHeadSha`. (Executes immediately in **Release** Modes 1–2.)
+- [ ] Confirm after-merge `Deploy Teach to GitHub Pages` run on `main` succeeds, strip `work-started` from `#30`, publish final comment, and clean local/remote branch state. (Executes immediately in **Release** Mode 3.)
 
 #### Verification Plan
 
-- `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --check-clean --root /home/antigravity/GCherry/teach` → exit `0` before/after read-only subagent passes.
+- `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --check-clean --root /home/antigravity/GCherry/teach` → exit `0` before/after read-only subagent passes (`[PASS] Working tree is clean.`).
 - `python3 /home/antigravity/GCherry/chill-hq/bin/guard.py --role release --root /home/antigravity/GCherry/teach --files plans/archive/project-profile-course-author.md plans/README.md plans/archive/README.md` → exit `0`.
 - `gh pr checks <pr> -R GCherry/teach --watch` → all required checks `SUCCESS`; after-merge `gh run watch` on `main` → `success`.
 
 #### Phase Summary
 
-_(write when phase completes)_
+Completed pre-merge Dec 30, 2026 05:13:03 AM PST. **Reviewer** (`L2`) Round 1 caught `B1` (`Weak Verification Evidence`) plus Notes 1–4, resolved in `be2c736`. **Reviewer** Round 2 (`Narrowing Gate`) returned `Exit L2-Clean` (`Standards: CLEAN`, `Spec: CLEAN`, `0` blocking). **Planner** `Acceptance Check` (`T4`, Run 1) returned `ACCEPT` (`0` gaps across all Phase 0–1 items and Issue `#30` ACs). Archived plan from `plans/project-profile-course-author.md` to `plans/archive/project-profile-course-author.md` with updated relative links and both index tables for **Release** `Mode 1 — pre-merge` → `Mode 2 — merge` → `Mode 3 — after-merge`.
 
 ## Final Recap
 
-_(write when all phases complete)_
+Resolved Issue [#30](https://github.com/GCherry/teach/issues/30) on `feature/project-profile-course-author` off `origin/main` (`60695fb`):
+
+- **`docs/agents/project-profile.md`:** Added the canonical 6-section Coordinator profile (`Routing Rules`, `Ask First`, `Specialty Roles`, `Model-Tier Overrides`, `Role Write-Scope Overrides`, `Auto-Merge Whitelist`) validated by `chill-hq/bin/guard.py --check-profile --require-profile`. Routes `courses/**` to `Specialty: Course Author` (`Write scope: courses/`, `Model tier: balanced`, loads `teach` + `frontend-design`, truthful `bin/validate-courses.py` `#22` fallback alongside site build/tests/`Dark`+`Light`/**Session Handback** checks) and declares `Specialty: Security Auditor` (`Write scope: read-only`, `Model tier: frontier`, `Hands back to: Reviewer`) as an optional security-accuracy axis. `bin/`, `tests/`, and `.github/` stay in **Engineering**.
+- **`AGENTS.md`:** Listed `project-profile.md` in the `docs/agents/` table row and added the `### Project profile` pointer under `## Agent skills`.
+- **Verification & Review:** Verified `guard.py --check-profile --require-profile` (`6 section(s), 2 specialty role(s)`), specialty write-scope positive/negative assertions, `build-teach-site.py` (3 courses), `unittest` (3/3 `OK`), glossary `_Avoid_` scan (`0` hits across 22 terms), relative link check (`27` links across `13` files), dry-run `Decision Block` for Lesson Issue `#10` (`Role: Specialty: Course Author`), and `chill-hq/bin/validate.py` (`18/18` invariants). Passed **Reviewer** Round 2 (`Exit L2-Clean`) and **Planner** `Acceptance Check` Run 1 (`ACCEPT`).
+- **Deferred follow-ups:** `GCherry/teach#22` (`bin/validate-courses.py`), `GCherry/chill-hq#86` (Coordinator `teach` routing), and optional `README.md` parity update (`teach/README.md:9`).
 
 ## Deployment Plan
 
-_(write when all phases complete)_
+**Reversibility:** Two-way door (pure docs/agent-routing configuration; revertible via single PR revert with zero runtime build/site schema changes).
+
+1. Push `feature/project-profile-course-author` and confirm `git ls-remote` matches `HEAD`.
+2. Sync all 5 Issue `#30` acceptance-criteria checkboxes to `- [x]`, open PR targeting `main` with `Closes #30` and `## Code Review Summary`.
+3. Watch `.github/workflows/deploy-pages.yml` PR build checks until `SUCCESS`, inspect and address any PR review comments/threads.
+4. Squash-merge pinned to `expectedHeadSha` (`--delete-branch --match-head-commit`, never `--admin`/`--bypass`).
+5. Confirm after-merge `Deploy Teach to GitHub Pages` run on `main` succeeds, remove `work-started` from `#30` (`GCherry/teach` has no `issue-hygiene.yml` yet), publish final resolution comment on `#30`, prune/sync local `main`, and emit Coordinator **End Summary**.
